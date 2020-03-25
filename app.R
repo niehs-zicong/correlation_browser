@@ -11,77 +11,31 @@ library(pool)
 #    poolClose(pool)
 # })
 onStop(function() {
-    # dbClearResult(top_corr)
     dbDisconnect(db)
 })
 
 
-serverQueryList <- function() {
-    db <- dbConnect(odbc(),
-                    Driver = "PostgreSQL Driver",
-                    # Driver = "/usr/local/Cellar/psqlodbc/12.01.0000/lib/psqlodbcw.so",
-                    Server = "ehsntpld03",
-                    Database = "enricher_correlation",
-                    UID = "ntp_enricher",
-                    PWD = "ntp_enricher",
-                    Port = 5433)
-    
-    # dbListTables(con = db)
-    tbl <- dbReadTable(con = db, "chemical_ids")
-    choicesListTox21Id = as.character(tbl[c("tox21_id")]$tox21_id)
-    ServerchoicesListTox21Id2 <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
-                                                    tbl[c("gsid")]$gsid,
-                                                    tbl[c("chemical_name")]$chemical_name,
-                                                    tbl[c("casn")]$casn,
-                                                    sep = " // "
-    )
-    )
-    dbDisconnect(db)
-    
-}
 # serverQueryList()
 # Define UI for data upload app ----
 
 ## use dbconecnt
 db <- dbConnect(odbc(),
                 Driver = "PostgreSQL Driver",
-                # Driver = "/usr/local/Cellar/psqlodbc/12.01.0000/lib/psqlodbcw.so",
-                # Server = "ehsntpld03",
                 Server = "10.98.105.92",
                 Database = "enricher_correlation",
                 UID = "ntp_enricher",
                 PWD = "ntp_enricher",
                 Port = 5433)
-# psqlcmd <- "select * from get_top_correlation(?, ?, ?)"
-# top_corr <- dbSendQuery(db, psqlcmd)
-# dbBind(top_corr, list("wauc", "Tox21_110003", 10))
-# df_result <- dbFetch(top_corr)
+
 tbl <- dbReadTable(con = db, "chemical_ids")
 choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          tbl[c("gsid")]$gsid,
                                          tbl[c("chemical_name")]$chemical_name, 
                                          tbl[c("casn")]$casn,
+                                         tbl[c("id")]$id,
                                          sep = " || "
 )
 )
-
-# pool allow you connect to multiple database.
-# pool <- dbPool(odbc(),
-#                Driver = "PostgreSQL Driver",
-#                Server = "ehsntpld03",
-#                Database = "enricher_correlation",
-#                UID = "ntp_enricher",
-#                PWD = "ntp_enricher",
-#                Port = 5433)
-# conn <- poolCheckout(pool)
-# psqlcmd <- "select * from get_top_correlation(?, ?, ?)" 
-# top_corr <- dbSendQuery(conn, psqlcmd)
-# dbBind(top_corr, list("wauc", "Tox21_110003", 10))
-# df_result <<- dbFetch(top_corr)
-# # poolReturn(conn)
-# tbl <- dbReadTable(con = pool, "chemical_ids")
-
-
 ui <- fluidPage(
     
     # App title ----
@@ -91,49 +45,23 @@ ui <- fluidPage(
     fluidPage(
         column(8,
                selectizeInput("tox21IdInput",
-                              label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASN", 
+                              label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASN || id", 
                               choices =  c('', choicesListTox21Id), 
                               selected = NULL, 
                               width = "60%"),
                selectizeInput("corrTypeInput",
-                              label = "'pod', 'wauc', 'ac50', 'tanimoto'",
-                              choices =  c('', 'pod', 'wauc', 'ac50', 'tanimoto'),
+                              label = "'pod', 'wauc', 'ac50', 'acb', 'acc',  'tanimoto'",
+                              choices =  c('', 'pod_log_value', 'wauc_log_value', 'ac50_log_value', 'acb_log_value', 'acc_log_value', 'tanimoto_log_value'),
                               selected = NULL,
                               width = "30%"),
                selectizeInput("topNumberInput",
                               label = "10, 25, 50, 100",
                               choices =  c('', 10, 25, 50, 100),
-                              selected = NULL,
+                              selected = 100,
                               width = "30%"),
         ),      
         
         
-        
-        column(1, 
-               checkboxInput("header", "Header", TRUE),
-        ),
-        column(1, 
-               
-               radioButtons("sep", "Separator",
-                            choices = c(Comma = ",",
-                                        Semicolon = ";",
-                                        Tab = "\t"),
-                            selected = ","),
-        ),
-        column(1, 
-               
-               radioButtons("quote", "Quote",
-                            choices = c(None = "",
-                                        "Double Quote" = '"',
-                                        "Single Quote" = "'"),
-                            selected = '"'),
-        ),
-        column(1, 
-               radioButtons("disp", "Display rows",
-                            choices = c(Head = "head",
-                                        All = "all"),
-                            selected = "all"),
-        ),
         mainPanel(
             DTOutput('contents'),
         ),
@@ -143,35 +71,23 @@ ui <- fluidPage(
 
 # Define server logic to read selected file ----
 server <- function(input, output, session) {
-    ans <- c()
-    
-    queryColumnByTox21Id <- function(df, file, Tox21IdInput) {
-        data <- t(df[which(df$Tox21.ID == Tox21IdInput),])
-        # c2 <- t(b)
-        colnames(data) <- basename(file)
-        return(data)
-    } 
-    cbindData <- function(data1, data2) {
-        
-        ans = cbind(data1, data2)
-        return(ans)
-    }
-    
-    # output$contents <- renderTable({
     output$contents <- renderDT({
         req(input$tox21IdInput)
         req(input$corrTypeInput)
-        req(input$topNumberInput)
-        
+        # req(input$topNumberInput)
         
         corrType = input$corrTypeInput
-        base_tox21_id = (strsplit(input$tox21IdInput, "[ ||]")[[1]][1])
+        # this 2 lines: split the tox21Idinput String by ||, then get the last
+        #  list element (id) as base_id. It is the input of query 
+        Split = strsplit(input$tox21IdInput, "[|| ]")
+        base_id = Split[[1]][length(Split[[1]])]
+        
         topNumber = input$topNumberInput
         tryCatch(
             {
-                psqlcmd <- "select * from get_top_correlation_zw(?, ?, ?)"
+                psqlcmd <- "select * from vw_tox21_log_pearson where base_chemical_id = ? or corr_chemical_id = ? order by ? desc  limit (?);"
                 top_corr <- dbSendQuery(db, psqlcmd)
-                dbBind(top_corr, list(corrType , base_tox21_id, topNumber))
+                dbBind(top_corr, list(base_id, base_id , corrType, topNumber))
                 df_result <<- dbFetch(top_corr)
                 
             },
@@ -180,16 +96,8 @@ server <- function(input, output, session) {
                 stop(safeError(e))
             }
         )
-        
-        if(input$disp == "head") {
-            return(head(df_result))
-        }
-        else {
-            return(df_result)
-        }
-        
+        return(df_result)
     }
-    # ,rownames = TRUE
     )
     
     
