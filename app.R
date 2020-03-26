@@ -60,8 +60,7 @@ ui <- fluidPage(
                               selected = 100,
                               width = "30%"),
         ),      
-        
-        
+
         mainPanel(
             DTOutput('contents'),
         ),
@@ -81,14 +80,31 @@ server <- function(input, output, session) {
         #  list element (id) as base_id. It is the input of query 
         Split = strsplit(input$tox21IdInput, "[|| ]")
         base_id = Split[[1]][length(Split[[1]])]
-        
         topNumber = input$topNumberInput
         tryCatch(
             {
                 psqlcmd <- "select * from vw_tox21_log_pearson where base_chemical_id = ? or corr_chemical_id = ? order by ? desc  limit (?);"
                 top_corr <- dbSendQuery(db, psqlcmd)
                 dbBind(top_corr, list(base_id, base_id , corrType, topNumber))
-                df_result <<- dbFetch(top_corr)
+                df_result <- dbFetch(top_corr)
+                
+                ### This part is for swap element if base_id == corr_chemical_id.
+                ##  then swap between corr and base. 
+                for(ii in 1:dim(df_result)[1]) {
+                    if (df_result[ii, 'corr_chemical_id'] == base_id)
+                    {
+                        df_result[ii, c("base_chemical_id", "corr_chemical_id",
+                                  "base_tox21_id", "corr_tox21_id",
+                                  "base_chemicalname", "corr_chemicalname",
+                                  "base_casn", "corr_casn"
+                        )] <-     
+                            df_result[ii, c("corr_chemical_id", "base_chemical_id",
+                                      "corr_tox21_id", "base_tox21_id",
+                                      "corr_chemicalname", "base_chemicalname",
+                                      "corr_casn", "base_casn"
+                            )]
+                    }
+                }
                 
             },
             error = function(e) {
