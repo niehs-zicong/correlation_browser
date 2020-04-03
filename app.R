@@ -7,25 +7,35 @@ library(DBI)
 library(dbplyr)
 library(pool)
 # 
-# onStop(function() {
-#    poolClose(pool)
-# })
+# Define UI for data upload app ----
+## use dbconecnt
+
+tryCatch(
 onStop(function() {
     dbDisconnect(db)
 })
+)
 
 
-# serverQueryList()
-# Define UI for data upload app ----
-
-## use dbconecnt
+dw <- config::get('dbconnection')
 db <- dbConnect(odbc(),
-                Driver = "PostgreSQL Driver",
-                Server = "10.98.105.92",
-                Database = "enricher_correlation",
-                UID = "ntp_enricher",
-                PWD = "ntp_enricher",
-                Port = 5433)
+                      Driver = dw$driver,
+                      Server = dw$server,
+                      UID    = dw$uid,
+                      PWD    = dw$pwd,
+                      Port   = dw$port,
+                      Database = dw$database
+)
+
+
+# db <- dbConnect(odbc(),
+                # Driver = "PostgreSQL",
+                # Driver = "PostgreSQL Driver",
+#                 Server = "10.98.105.92",
+#                 Database = "enricher_correlation",
+#                 UID = "ntp_enricher",
+#                 PWD = "ntp_enricher",
+#                 Port = 5433)
 
 tbl <- dbReadTable(con = db, "chemical_ids")
 choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
@@ -87,7 +97,7 @@ server <- function(input, output, session) {
                 top_corr <- dbSendQuery(db, psqlcmd)
                 dbBind(top_corr, list(base_id, base_id , corrType, topNumber))
                 df_result <- dbFetch(top_corr)
-                
+                df_result1 <<- df_result
                 ### This part is for swap element if base_id == corr_chemical_id.
                 ##  then swap between corr and base. 
                 for(ii in 1:dim(df_result)[1]) {
@@ -105,6 +115,8 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
+                df_result2 <<- df_result
+                
                 
             },
             error = function(e) {

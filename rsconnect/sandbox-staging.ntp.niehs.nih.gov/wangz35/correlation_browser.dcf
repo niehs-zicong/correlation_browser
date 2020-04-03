@@ -1,0 +1,12 @@
+name: correlation_browser
+title: correlation_browser
+username: wangz35
+account: wangz35
+server: sandbox-staging.ntp.niehs.nih.gov
+hostUrl: https://sandbox-staging.ntp.niehs.nih.gov/rsconnect/__api__
+appId: 12
+bundleId: 28
+url: https://sandbox-staging.ntp.niehs.nih.gov:443/rsconnect/content/12/
+when: 1585678955.89475
+asMultiple: FALSE
+asStatic: FALSE

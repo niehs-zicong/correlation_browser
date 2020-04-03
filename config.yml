@@ -1,0 +1,17 @@
+default:
+  dbconnection:
+    driver: 'PostgreSQL Driver'
+    server: '10.98.105.92'
+    uid: 'ntp_enricher'
+    pwd: 'ntp_enricher'
+    port: 5433
+    database: 'enricher_correlation'  
+
+rstudioProServer:
+  dbconnection:
+    driver: 'PostgreSQL'
+    server: '10.98.105.92'
+    uid: 'ntp_enricher'
+    pwd: 'ntp_enricher'
+    port: 5433
+    database: 'enricher_correlation'
