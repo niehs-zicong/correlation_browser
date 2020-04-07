@@ -27,10 +27,10 @@ db <- dbConnect(odbc(),
                       Database = dw$database
 )
 
-
+# 
 # db <- dbConnect(odbc(),
-                # Driver = "PostgreSQL",
-                # Driver = "PostgreSQL Driver",
+#                 # Driver = "PostgreSQL",
+#                 Driver = "PostgreSQL Driver",
 #                 Server = "10.98.105.92",
 #                 Database = "enricher_correlation",
 #                 UID = "ntp_enricher",
@@ -60,7 +60,7 @@ ui <- fluidPage(
                               selected = NULL, 
                               width = "60%"),
                selectizeInput("corrTypeInput",
-                              label = "'pod', 'wauc', 'ac50', 'acb', 'acc',  'tanimoto'",
+                              label = "'pod', 'wauc', 'ac50', 'acb', 'acc', 'tanimoto'",
                               choices =  c('', 'pod_log_value', 'wauc_log_value', 'ac50_log_value', 'acb_log_value', 'acc_log_value', 'tanimoto_log_value'),
                               selected = NULL,
                               width = "30%"),
@@ -93,13 +93,25 @@ server <- function(input, output, session) {
         topNumber = input$topNumberInput
         tryCatch(
             {
-                psqlcmd <- "select * from vw_tox21_log_pearson where base_chemical_id = ? or corr_chemical_id = ? order by ? desc  limit (?);"
+
+                # 
+                psqlcmd <-  paste('select * from vw_tox21_log_pearson
+                            where (base_chemical_id = ? or corr_chemical_id = ?) 
+                            and ', corrType,' is not null
+                            order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
+                            asc limit (?);')
+                # psqlcmd <-  'select * from vw_tox21_log_pearson
+                #             where (base_chemical_id = ? or corr_chemical_id = ?) 
+                #             and ?::text is not null
+                #             order by ? desc, base_chemical_id asc, corr_chemical_id 
+                #             asc limit (?)'
                 top_corr <- dbSendQuery(db, psqlcmd)
-                dbBind(top_corr, list(base_id, base_id , corrType, topNumber))
+                dbBind(top_corr, list(base_id, base_id , topNumber))
                 df_result <- dbFetch(top_corr)
-                df_result1 <<- df_result
+                dbClearResult(top_corr)
+                # df_result1 <<- df_result
                 ### This part is for swap element if base_id == corr_chemical_id.
-                ##  then swap between corr and base. 
+                ##  then swap between corr and base.
                 for(ii in 1:dim(df_result)[1]) {
                     if (df_result[ii, 'corr_chemical_id'] == base_id)
                     {
@@ -107,7 +119,7 @@ server <- function(input, output, session) {
                                   "base_tox21_id", "corr_tox21_id",
                                   "base_chemicalname", "corr_chemicalname",
                                   "base_casn", "corr_casn"
-                        )] <-     
+                        )] <-
                             df_result[ii, c("corr_chemical_id", "base_chemical_id",
                                       "corr_tox21_id", "base_tox21_id",
                                       "corr_chemicalname", "base_chemicalname",
@@ -115,7 +127,11 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
-                df_result2 <<- df_result
+                # df_result2 <<- df_result
+                ## drops the select columns 
+                drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casn")
+                df_result <- df_result[ , !(names(df_result) %in% drops)]
+                # df_result <- subset(df, select = -drops)
                 
                 
             },

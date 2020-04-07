@@ -7,7 +7,7 @@ default:
     port: 5433
     database: 'enricher_correlation'  
 
-rstudioProServer:
+rsconnect-ntp-dev:
   dbconnection:
     driver: 'PostgreSQL'
     server: '10.98.105.92'
