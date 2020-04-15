@@ -5,8 +5,8 @@ account: wangz35
 server: sandbox-staging.ntp.niehs.nih.gov
 hostUrl: https://sandbox-staging.ntp.niehs.nih.gov/rsconnect/__api__
 appId: 12
-bundleId: 37
+bundleId: 42
 url: https://sandbox-staging.ntp.niehs.nih.gov:443/rsconnect/content/12/
-when: 1586289239.46392
+when: 1586960165.09577
 asMultiple: FALSE
 asStatic: FALSE

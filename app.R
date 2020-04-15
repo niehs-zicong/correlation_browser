@@ -38,6 +38,7 @@ db <- dbConnect(odbc(),
 #                 Port = 5433)
 
 tbl <- dbReadTable(con = db, "chemical_ids")
+print (db)
 choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          tbl[c("gsid")]$gsid,
                                          tbl[c("chemical_name")]$chemical_name, 
@@ -66,7 +67,7 @@ ui <- fluidPage(
                               width = "30%"),
                selectizeInput("topNumberInput",
                               label = "10, 25, 50, 100",
-                              choices =  c('', 10, 25, 50, 100),
+                              choices =  c('', 10, 25, 50, 100, 500, 1000),
                               selected = 100,
                               width = "30%"),
         ),      
@@ -100,11 +101,6 @@ server <- function(input, output, session) {
                             and ', corrType,' is not null
                             order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
                             asc limit (?);')
-                # psqlcmd <-  'select * from vw_tox21_log_pearson
-                #             where (base_chemical_id = ? or corr_chemical_id = ?) 
-                #             and ?::text is not null
-                #             order by ? desc, base_chemical_id asc, corr_chemical_id 
-                #             asc limit (?)'
                 top_corr <- dbSendQuery(db, psqlcmd)
                 dbBind(top_corr, list(base_id, base_id , topNumber))
                 df_result <- dbFetch(top_corr)
@@ -131,8 +127,7 @@ server <- function(input, output, session) {
                 ## drops the select columns 
                 drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casn")
                 df_result <- df_result[ , !(names(df_result) %in% drops)]
-                # df_result <- subset(df, select = -drops)
-                
+
                 
             },
             error = function(e) {
