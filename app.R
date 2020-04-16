@@ -100,7 +100,7 @@ server <- function(input, output, session) {
         req(input$nValueInput)
         req(input$topNumberInput)
         corrType = input$corrTypeInput
-        corrNValueType = corrNValueList[[corrType]]
+        corrNValueType = gsub('log_value', 'n', corrType)
         nValue = input$nValueInput
         # this 2 lines: split the tox21Idinput String by ||, then get the last
         #  list element (id) as base_id. It is the input of query 
