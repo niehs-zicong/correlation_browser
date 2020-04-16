@@ -46,7 +46,13 @@ choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          tbl[c("id")]$id,
                                          sep = " || "
 )
+
 )
+corrNValueList <- list(wauc_log_value = 'wauc_n',
+                       ac50_log_value = 'ac50_n',
+                       pod_log_value = 'pod_n',
+                       abc_log_value = 'acb_n',
+                       acc_log_value = 'acc_n')
 ui <- fluidPage(
     
     # App title ----
@@ -61,12 +67,19 @@ ui <- fluidPage(
                               selected = NULL, 
                               width = "60%"),
                selectizeInput("corrTypeInput",
-                              label = "'pod', 'wauc', 'ac50', 'acb', 'acc', 'tanimoto'",
+                              label = "pod, wauc, ac50, acb, acc, tanimoto",
                               choices =  c('', 'pod_log_value', 'wauc_log_value', 'ac50_log_value', 'acb_log_value', 'acc_log_value', 'tanimoto_log_value'),
                               selected = NULL,
                               width = "30%"),
+               
+               selectizeInput("nValueInput",
+                              label = "correlation N Value",
+                              choices =  c('', '0', '1', '2', '5', '10', '20', '50', '100'),
+                              selected = NULL,
+                              width = "30%"),
+               
                selectizeInput("topNumberInput",
-                              label = "10, 25, 50, 100",
+                              label = "Number of column",
                               choices =  c('', 10, 25, 50, 100, 500, 1000),
                               selected = 100,
                               width = "30%"),
@@ -84,9 +97,11 @@ server <- function(input, output, session) {
     output$contents <- renderDT({
         req(input$tox21IdInput)
         req(input$corrTypeInput)
-        # req(input$topNumberInput)
-        
+        req(input$nValueInput)
+        req(input$topNumberInput)
         corrType = input$corrTypeInput
+        corrNValueType = corrNValueList[[corrType]]
+        nValue = input$nValueInput
         # this 2 lines: split the tox21Idinput String by ||, then get the last
         #  list element (id) as base_id. It is the input of query 
         Split = strsplit(input$tox21IdInput, "[|| ]")
@@ -98,11 +113,12 @@ server <- function(input, output, session) {
                 # 
                 psqlcmd <-  paste('select * from vw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
+                            and (', corrNValueType,' >= ?)
                             and ', corrType,' is not null
                             order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
                             asc limit (?);')
                 top_corr <- dbSendQuery(db, psqlcmd)
-                dbBind(top_corr, list(base_id, base_id , topNumber))
+                dbBind(top_corr, list(base_id, base_id , nValue,  topNumber))
                 df_result <- dbFetch(top_corr)
                 dbClearResult(top_corr)
                 # df_result1 <<- df_result
