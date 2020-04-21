@@ -6,6 +6,8 @@ library(odbc)
 library(DBI)
 library(dbplyr)
 library(pool)
+library(dplyr)
+
 # 
 # Define UI for data upload app ----
 ## use dbconecnt
@@ -27,15 +29,6 @@ db <- dbConnect(odbc(),
                       Database = dw$database
 )
 
-# 
-# db <- dbConnect(odbc(),
-#                 # Driver = "PostgreSQL",
-#                 Driver = "PostgreSQL Driver",
-#                 Server = "10.98.105.92",
-#                 Database = "enricher_correlation",
-#                 UID = "ntp_enricher",
-#                 PWD = "ntp_enricher",
-#                 Port = 5433)
 
 tbl <- dbReadTable(con = db, "chemical_ids")
 print (db)
@@ -48,11 +41,6 @@ choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
 )
 
 )
-corrNValueList <- list(wauc_log_value = 'wauc_n',
-                       ac50_log_value = 'ac50_n',
-                       pod_log_value = 'pod_n',
-                       abc_log_value = 'acb_n',
-                       acc_log_value = 'acc_n')
 ui <- fluidPage(
     
     # App title ----
@@ -74,12 +62,12 @@ ui <- fluidPage(
                
                selectizeInput("nValueInput",
                               label = "correlation N Value",
-                              choices =  c('', '0', '1', '2', '5', '10', '20', '50', '100'),
+                              choices =  c('', '0', '1', '2', '5', '10', '50', '100', '150', '200'),
                               selected = NULL,
                               width = "30%"),
                
                selectizeInput("topNumberInput",
-                              label = "Number of column",
+                              label = "Number of row",
                               choices =  c('', 10, 25, 50, 100, 500, 1000),
                               selected = 100,
                               width = "30%"),
@@ -142,8 +130,19 @@ server <- function(input, output, session) {
                 # df_result2 <<- df_result
                 ## drops the select columns 
                 drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casn")
-                df_result <- df_result[ , !(names(df_result) %in% drops)]
-
+                # df_result <- df_result[ , !(names(df_result) %in% drops)]
+                    ## first drop those columns with those column names
+                df_result <- df_result[ , !(names(df_result) %in% drops)] %>% 
+                    ## save data 3 digits limit after decimals.
+                    mutate_if(is.numeric, round, digits = 3) %>% 
+                    ## rename column names
+                    rename(
+                        chemical_id = corr_chemical_id,
+                        tox21_id = corr_tox21_id,
+                        chemicalname = corr_chemicalname, 
+                        casn = corr_casn
+                    )
+                
                 
             },
             error = function(e) {
