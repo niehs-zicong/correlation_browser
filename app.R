@@ -82,6 +82,8 @@ ui <- fluidPage(
 
 # Define server logic to read selected file ----
 server <- function(input, output, session) {
+    # printText <- reactiveValues(brands = '')
+    
     output$contents <- renderDT({
         req(input$tox21IdInput)
         req(input$corrTypeInput)
@@ -142,19 +144,50 @@ server <- function(input, output, session) {
                         chemicalname = corr_chemicalname, 
                         casn = corr_casn
                     )
-                
-                
+                # print(df_result$casn )
+                ## button 
+                # casnData <- c(head(df_result$casn, 30) )
+                # print(casnData)
             },
             error = function(e) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
             }
         )
-        return(df_result)
+        # return(df_result)
+        return(datatable(df_result, 
+                         extensions = 'Buttons', 
+                         options = list(
+                            language = list(lengthMenu = ' _MENU_  rows in one page.'),
+                            dom = 'Bfrtip',
+                            buttons = 
+                                    list(
+                                    list(
+                                        extend = "copy",  
+                                        header = FALSE,
+                                        title = '',
+                                        text = 'CopyCasnToClipboard',
+                                        exportOptions = list(stripHtml = FALSE,
+                                                             # colnames = c('casn')
+                                                             # columns = c('casn')
+                                                             columns = c(4)
+                                                             )
+                                        # exportOptions = list(stripHtml = FALSE,
+                                        #                                     columns = c(2, 3, 4))
+                                    )
+                                    # columns = 'casn'
+                                )
+                 )
+               ))
+        
     }
     )
-    
-    
+    # observeEvent(input$copyCasnButton, {
+    #     casnData <- c(head(df_result$casn, 30) )
+    #     print(casnData)
+    # })
+    # print(c(head(contents$casn,30)))
+    # print(c(head(output$contents$casn,30)))
 }
 
 # Create Shiny app ----
