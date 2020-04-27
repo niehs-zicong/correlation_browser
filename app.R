@@ -97,16 +97,26 @@ server <- function(input, output, session) {
         Split = strsplit(input$tox21IdInput, "[|| ]")
         base_id = Split[[1]][length(Split[[1]])]
         topNumber = input$topNumberInput
+        # print(base_id)
+        # print(corrNValueType)
+        # print(corrType)
+        # print(nValue)
+        # print(topNumber)
         tryCatch(
             {
-
-                # 
+                ## query example 
+                # select * from vw_tox21_log_pearson
+                # where (base_chemical_id = 11 or corr_chemical_id = 11) 
+                # and (pod_n >= 10)
+                # and pod_log_value is not null
+                # order by pod_log_value desc, base_chemical_id asc, corr_chemical_id 
+                # asc limit (100)
                 psqlcmd <-  paste('select * from vw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and (', corrNValueType,' >= ?)
                             and ', corrType,' is not null
                             order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
-                            asc limit (?);')
+                            asc limit (?)')
                 top_corr <- dbSendQuery(db, psqlcmd)
                 dbBind(top_corr, list(base_id, base_id , nValue,  topNumber))
                 df_result <- dbFetch(top_corr)
@@ -120,18 +130,18 @@ server <- function(input, output, session) {
                         df_result[ii, c("base_chemical_id", "corr_chemical_id",
                                   "base_tox21_id", "corr_tox21_id",
                                   "base_chemicalname", "corr_chemicalname",
-                                  "base_casn", "corr_casn"
+                                  "base_casrn", "corr_casrn"
                         )] <-
                             df_result[ii, c("corr_chemical_id", "base_chemical_id",
                                       "corr_tox21_id", "base_tox21_id",
                                       "corr_chemicalname", "base_chemicalname",
-                                      "corr_casn", "base_casn"
+                                      "corr_casrn", "base_casrn"
                             )]
                     }
                 }
                 # df_result2 <<- df_result
                 ## drops the select columns 
-                drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casn")
+                drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casrn")
                 # df_result <- df_result[ , !(names(df_result) %in% drops)]
                     ## first drop those columns with those column names
                 df_result <- df_result[ , !(names(df_result) %in% drops)] %>% 
@@ -142,12 +152,8 @@ server <- function(input, output, session) {
                         chemical_id = corr_chemical_id,
                         tox21_id = corr_tox21_id,
                         chemicalname = corr_chemicalname, 
-                        casn = corr_casn
+                        casrn = corr_casrn
                     )
-                # print(df_result$casn )
-                ## button 
-                # casnData <- c(head(df_result$casn, 30) )
-                # print(casnData)
             },
             error = function(e) {
                 # return a safeError if a parsing error occurs
@@ -159,35 +165,30 @@ server <- function(input, output, session) {
                          extensions = 'Buttons', 
                          options = list(
                             language = list(lengthMenu = ' _MENU_  rows in one page.'),
-                            dom = 'Bfrtip',
+                            # list(c(5,  -1), c("First 5 rows", "All"))
+                            dom = 'Bliftsp',
                             buttons = 
+                                    list('copy', 
                                     list(
+                                         extend = 'collection',
+                                         buttons = c('csv', 'excel', 'pdf'),
+                                         text = 'download'
+                                    ),
                                     list(
-                                        extend = "copy",  
+                                        extend = "copy",
                                         header = FALSE,
                                         title = '',
-                                        text = 'CopyCasnToClipboard',
+                                        text = 'CopyCasrnToClipboard',
                                         exportOptions = list(stripHtml = FALSE,
-                                                             # colnames = c('casn')
-                                                             # columns = c('casn')
                                                              columns = c(4)
                                                              )
-                                        # exportOptions = list(stripHtml = FALSE,
-                                        #                                     columns = c(2, 3, 4))
                                     )
-                                    # columns = 'casn'
                                 )
                  )
                ))
         
     }
     )
-    # observeEvent(input$copyCasnButton, {
-    #     casnData <- c(head(df_result$casn, 30) )
-    #     print(casnData)
-    # })
-    # print(c(head(contents$casn,30)))
-    # print(c(head(output$contents$casn,30)))
 }
 
 # Create Shiny app ----
