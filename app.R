@@ -39,8 +39,9 @@ choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          tbl[c("id")]$id,
                                          sep = " || "
 )
-
 )
+df=data.frame(expand.grid(col1=LETTERS[1:4],col2=c('LOW','MEDIUM','HIGH')))
+
 ui <- fluidPage(
     
     # App title ----
@@ -56,13 +57,13 @@ ui <- fluidPage(
                               width = "60%"),
                selectizeInput("corrTypeInput",
                               label = "pod, wauc, ac50, acb, acc, tanimoto",
-                              choices =  c('', 'pod_log_value', 'wauc_log_value', 'ac50_log_value', 'acb_log_value', 'acc_log_value', 'tanimoto_log_value'),
+                              choices =  c('', 'pod_log_value', 'wauc_log_value', 'ac50_log_value', 'acb_log_value', 'acc_log_value', 'tanimoto'),
                               selected = NULL,
                               width = "30%"),
                
                selectizeInput("nValueInput",
                               label = "correlation N Value",
-                              choices =  c('', '0', '1', '2', '5', '10', '50', '100', '150', '200'),
+                              choices =  c('', '0', '1', '2', '5', '10','25', '50', '100', '150', '200'),
                               selected = NULL,
                               width = "30%"),
                
@@ -71,9 +72,17 @@ ui <- fluidPage(
                               choices =  c('', 10, 25, 50, 100, 500, 1000),
                               selected = 100,
                               width = "30%"),
-        ),      
+               # updateSelectInput(session, inputId, label = NULL, choices = NULL,
+               #                   selected = NULL)
+               # br(),
+               actionButton("startButton", "Start", width = "30%",
+                            style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
 
+        ), 
+        # column(1,
+        # ),
         mainPanel(
+            br(),
             DTOutput('contents'),
         ),
     ),
@@ -82,46 +91,105 @@ ui <- fluidPage(
 
 # Define server logic to read selected file ----
 server <- function(input, output, session) {
-    # printText <- reactiveValues(brands = '')
-    
+    # reactivate shiny selectinput column
+    # https://shiny.rstudio.com/reference/shiny/1.2.0/updateSelectInput.html
+    observe({
+        x <- input$corrTypeInput
+        # Can use character(0) to remove all choices
+        if (is.null(x))
+            x <- character(0)
+        ##   pod_log_value', 'wauc_log_value', 'ac50_log_value', 'acb_log_value', 'acc_log_value', 'tanimoto'
+        if (x == 'pod_log_value'){
+            updateSelectInput(session, "nValueInput",
+                              label = "pod N Value",
+                              choices = c('', '0', '1', '2','3','5'),
+                              selected = NULL
+            )
+        } else if (x == 'wauc_log_value'){
+            updateSelectInput(session, "nValueInput",
+                              label = "wauc N Value",
+                              choices = c('', '100', '150','200'),
+                              selected = NULL
+            )  
+        } else if (x == 'ac50_log_value'){
+            updateSelectInput(session, "nValueInput",
+                              label = "ac50 N Value",
+                              choices = c('', '1', '2','3','5'),
+                              selected = NULL
+            )  
+        } else if (x == 'acb_log_value'){
+            updateSelectInput(session, "nValueInput",
+                              label = "acb N Value",
+                              choices = c('', '1', '2','3','5'),
+                              selected = NULL
+            )  
+        } else if (x == 'acc_log_value'){
+            updateSelectInput(session, "nValueInput",
+                              label = "acc N Value",
+                              choices = c('', '1', '2','3','5'),
+                              selected = NULL
+            )  
+        } else if (x == 'tanimoto'){
+            updateSelectInput(session, "nValueInput",
+                              label = "Not exist",
+                              choices = c('0'),
+                              selected = NULL
+            )  
+        } 
+        else {
+            # print ('NULL') 
+        }
+        # Can also set the label and select items
+    })
+    observeEvent(input$startButton, {
+    corrType = input$corrTypeInput
+    corrNValueType = gsub('log_value', 'n', corrType)
+    nValue = input$nValueInput
+    # this 2 lines: split the tox21Idinput String by ||, then get the last
+    #  list element (id) as base_id. It is the input of query 
+    Split = strsplit(input$tox21IdInput, "[|| ]")
+    base_id = Split[[1]][length(Split[[1]])]
+    topNumber = input$topNumberInput
+    # print(base_id)
+    # print(corrNValueType)
+    # print(corrType)
+    # print(nValue)
+    # print(topNumber)
     output$contents <- renderDT({
-        req(input$tox21IdInput)
-        req(input$corrTypeInput)
-        req(input$nValueInput)
-        req(input$topNumberInput)
-        corrType = input$corrTypeInput
-        corrNValueType = gsub('log_value', 'n', corrType)
-        nValue = input$nValueInput
-        # this 2 lines: split the tox21Idinput String by ||, then get the last
-        #  list element (id) as base_id. It is the input of query 
-        Split = strsplit(input$tox21IdInput, "[|| ]")
-        base_id = Split[[1]][length(Split[[1]])]
-        topNumber = input$topNumberInput
-        # print(base_id)
-        # print(corrNValueType)
-        # print(corrType)
-        # print(nValue)
-        # print(topNumber)
+        # req(input$tox21IdInput)
+        # req(input$corrTypeInput)
+        # req(input$nValueInput)
+        # req(input$topNumberInput)
+        # req(input$startButton)
         tryCatch(
             {
-                ## query example 
-                # select * from vw_tox21_log_pearson
-                # where (base_chemical_id = 11 or corr_chemical_id = 11) 
-                # and (pod_n >= 10)
-                # and pod_log_value is not null
-                # order by pod_log_value desc, base_chemical_id asc, corr_chemical_id 
-                # asc limit (100)
-                psqlcmd <-  paste('select * from vw_tox21_log_pearson
+                ## switch case option, expecially for tanimoto case, tanimoto does not require N value.
+                ## https://www.tutorialgateway.org/r-switch-statement/
+                ## https://www.guru99.com/r-if-else-elif-statement.html
+                if (corrType == "tanimoto" ) {
+                    psqlcmd <- paste('select * from vw_tox21_log_pearson
+                            where (base_chemical_id = ? or corr_chemical_id = ?) 
+                            and ', corrType,' is not null
+                            order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
+                            asc limit (?)')
+                    top_corr <- dbSendQuery(db, psqlcmd)
+                    dbBind(top_corr, list(base_id, base_id , topNumber))
+                    df_result <- dbFetch(top_corr)
+                    dbClearResult(top_corr)
+                    
+                                     
+                } else {
+                    psqlcmd <- paste('select * from vw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and (', corrNValueType,' >= ?)
                             and ', corrType,' is not null
                             order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
                             asc limit (?)')
-                top_corr <- dbSendQuery(db, psqlcmd)
-                dbBind(top_corr, list(base_id, base_id , nValue,  topNumber))
-                df_result <- dbFetch(top_corr)
-                dbClearResult(top_corr)
-                # df_result1 <<- df_result
+                    top_corr <- dbSendQuery(db, psqlcmd)
+                    dbBind(top_corr, list(base_id, base_id , nValue,  topNumber))
+                    df_result <- dbFetch(top_corr)
+                    dbClearResult(top_corr)
+                }
                 ### This part is for swap element if base_id == corr_chemical_id.
                 ##  then swap between corr and base.
                 for(ii in 1:dim(df_result)[1]) {
@@ -158,6 +226,9 @@ server <- function(input, output, session) {
             error = function(e) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
+                # stop(paste('no result ', safeError(e)))
+                # stop('no result')
+                
             }
         )
         # return(df_result)
@@ -172,13 +243,13 @@ server <- function(input, output, session) {
                                     list(
                                          extend = 'collection',
                                          buttons = c('csv', 'excel', 'pdf'),
-                                         text = 'download'
+                                         text = 'Download'
                                     ),
                                     list(
                                         extend = "copy",
                                         header = FALSE,
                                         title = '',
-                                        text = 'CopyCasrnToClipboard',
+                                        text = 'CopyCasrn',
                                         exportOptions = list(stripHtml = FALSE,
                                                              columns = c(4)
                                                              )
@@ -186,9 +257,9 @@ server <- function(input, output, session) {
                                 )
                  )
                ))
-        
     }
     )
+    })
 }
 
 # Create Shiny app ----
