@@ -15,6 +15,7 @@ rsconnect-ntp-dev:
     pwd: 'ntp_enricher'
     port: 5432
     database: 'enricher_correlation_proc'  
+     
     
 rsconnect-enricher-server:
   dbconnection:
@@ -33,3 +34,13 @@ rsconnect-ntp-dev-oldversion:
     pwd: 'ntp_enricher'
     port: 5433
     database: 'enricher_correlation'   
+    
+    
+rsconnect-ntp-dev-anotherversion:
+  dbconnection:
+    driver: 'PostgreSQL'
+    server: '10.98.105.191'
+    uid: 'ntp_enricher'
+    pwd: 'ntp_enricher'
+    port: 5432
+    database: 'enricher_correlation_proc'  
