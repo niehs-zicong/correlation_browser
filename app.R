@@ -181,18 +181,25 @@ server <- function(input, output, session) {
 
     datasetInput <- reactive({
       switch(input$exportOptionButton, 
-             'thresholdCase' = df_export$chemical_id, 
-             'topRowsCase' =  df_export$tox21_id, 
+             #corrThresholdInput
+    
+             # next line part code ref: https://stackoverflow.com/questions/27197617/filter-data-frame-by-character-column-name-in-dplyr
+             'thresholdCase' = filter(df_export, !!as.symbol(input$corrTypeInput) >= input$corrThresholdInput),
+             'topRowsCase' =  head(df_export, input$topNRows), 
+             # 'topRowsCase' =  df_export %>% top_n(input$topNRows), 
              'selectRowsCase' = df_export$chemicalname, 
-             'allCase' =  df_export$casrn, 
+             'allCase' =  df_export, 
       )
     })
     output$CSVButton <- downloadHandler(
+
       filename = function() {paste('test', ".csv", sep = "")},
+
       content = function(file) {
         # sep <- switch(input$filetype, "csv" = ",", "tsv" = "\t")
-        sep <- ','
         # Write to a file specified by the 'file' argument
+        sep <- ','
+        # sep <- ''
         write.table(datasetInput(), file, sep = sep,
                     row.names = FALSE)
       }
@@ -229,6 +236,10 @@ server <- function(input, output, session) {
     # print(corrType)
     # print(nValue)
     # print(topNumber)
+    print ('input$corrTypeInput')
+    print (input$corrTypeInput)
+    print ('input$topNRows')
+    print (input$corrThresholdInput)
     output$contents <- renderDT({
         tryCatch(
             {
@@ -236,7 +247,8 @@ server <- function(input, output, session) {
                 ## https://www.tutorialgateway.org/r-switch-statement/
                 ## https://www.guru99.com/r-if-else-elif-statement.html
                 if (input$corrTypeInput == "tanimoto" ) {
-                    corrType = input$corrTypeInput
+
+                  corrType = input$corrTypeInput
                     corrNValueType = input$corrTypeInput
                     psqlcmd <- paste('select * from vw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
@@ -248,6 +260,7 @@ server <- function(input, output, session) {
                     df_result <- dbFetch(top_corr)
                     dbClearResult(top_corr)
                 } else {
+
                     corrType = paste(input$corrTypeInput, '_log_value',sep = "")
                     corrNValueType = paste(input$corrTypeInput, '_n',sep = "")
                     psqlcmd <- paste('select * from vw_tox21_log_pearson
@@ -320,22 +333,21 @@ server <- function(input, output, session) {
               }
         )
         df_export <<- df_result
-
-        # return(df_result)
-        return(datatable(df_result,
-                         extensions = 'Buttons',
-                         options = list(
-                            dom = 'Bliftsp',
-                            buttons =
-                                    list('copy',
-                                    list(
-                                         extend = 'collection',
-                                         buttons = c('csv', 'excel', 'pdf'),
-                                         text = 'Download'
-                                    )
-                                )
-                 )
-               ))
+        return(df_result)
+        # return(datatable(df_result,
+        #                  extensions = 'Buttons',
+        #                  options = list(
+        #                     dom = 'Bliftsp',
+        #                     buttons =
+        #                             list('copy',
+        #                             list(
+        #                                  extend = 'collection',
+        #                                  buttons = c('csv', 'excel', 'pdf'),
+        #                                  text = 'Download'
+        #                             )
+        #                         )
+        #          )
+        #        ))
     }
     )
     })
