@@ -48,25 +48,9 @@ choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          sep = " || "
 )
 )
+#initialize it with empty vectors:
+df_export <- data.frame()
 
-exportThresholdCase <- function(x) {
-  # Function code here
-  # ...
-}
-
-exportTopRowsCase <- function(x) {
-  # Function code here
-  # ...
-}
-
-exportSelectRowsCase <- function(x) {
-  # Function code here
-  # ...
-}
-exportAllCase <- function(x) {
-  # Function code here
-  # ...
-}
 
 ui <- fluidPage(
     
@@ -154,9 +138,16 @@ ui <- fluidPage(
                                          style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
                             downloadButton("ExcelButton", label =  "Excel", width = "20%",
                                          style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
-                            actionButton("ClipboardButton", label =  "Clipboard", width = "20%",
-                                         style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
-                            rclipButton("clipbtn", label =  "Clipboard", 'zicong', icon("clipboard"))
+                            br(),
+                            rclipboardSetup(),
+                            br(),
+                            uiOutput("clipBtn"),
+                            br(),
+                            uiOutput("clipCarsnBtn"),
+                            
+                            # rclipButton("clipBtn", label =  "Clipboard", paste(head(df_export$casrn,10),10, sep = " ", collapse = NULL), icon("clipboard")),
+                            # rclipButton("clipCarsnBtn", label =  "Copy Carsn", paste(head(df_export$casrn,10),10, sep = " ", collapse = NULL), icon("clipboard"))
+                            # 
                             
                             ),
 
@@ -179,18 +170,21 @@ server <- function(input, output, session) {
     # https://shiny.rstudio.com/reference/shiny/1.2.0/updateSelectInput.html
   
 
+
     datasetInput <- reactive({
       switch(input$exportOptionButton, 
              #corrThresholdInput
-    
              # next line part code ref: https://stackoverflow.com/questions/27197617/filter-data-frame-by-character-column-name-in-dplyr
              'thresholdCase' = filter(df_export, !!as.symbol(input$corrTypeInput) >= input$corrThresholdInput),
              'topRowsCase' =  head(df_export, input$topNRows), 
-             # 'topRowsCase' =  df_export %>% top_n(input$topNRows), 
-             'selectRowsCase' = df_export$chemicalname, 
+             ## for the selectRowsCase, chech 
+             ## https://stackoverflow.com/questions/52931732/download-selected-rows-in-dt
+             ## basically (tableName)_rows_selected
+             'selectRowsCase' = df_export[input$contents_rows_selected,], 
              'allCase' =  df_export, 
       )
     })
+    
     output$CSVButton <- downloadHandler(
 
       filename = function() {paste('test', ".csv", sep = "")},
@@ -211,18 +205,33 @@ server <- function(input, output, session) {
       filename = function() {paste('test', ".xlsx", sep = "")},
       # content = function(file) {write_xlsx(mtcars, path = file)}
       content = function(file) {write_xlsx(as.data.frame(datasetInput()), path = file)}
-      
-      # filename = 'test.xlsx',
-      # content = function(file) {
-      #   # sep <- switch(input$filetype, "csv" = ",", "tsv" = "\t")
-      #   sep <- ','
-      #   # Write to a file specified by the 'file' argument
-      #   write_xlsx(datasetInput(), file, sep = sep,
-      #               row.names = FALSE)
-      # },
-      
     )
-
+    # Add clipboard buttons
+    output$clipBtn <- renderUI({
+      # if (is.null(df_export))
+      #   return()
+      result = paste((sapply(datasetInput(), as.character)), sep = " ", collapse = ' ')
+      rclipButton("clipBtn", 
+                  "clip Button", 
+                  clipText =  result,
+                  # clipText =  datasetInput(),
+                  width = "20%",
+                  icon("clipboard"))
+    })
+    # Add clipboard buttons
+    output$clipCarsnBtn <- renderUI({
+      # if (is.null(df_export)) {
+      if (is.null(input$topNRows)) 
+        return()
+      result = paste(head(df_export$casrn,input$topNRows), sep = " ", collapse = ' ')
+      rclipButton("clipCarsnBtn",
+                  "carsn rclipButton",
+                  # clipText =  "Bisphenol",
+                  clipText = result,
+                  width = "20%",
+                  icon("clipboard"))
+    })
+    
     observeEvent(input$startButton, {
     showNotification("Querying data")
     nValue = input$nValueInput
@@ -236,10 +245,10 @@ server <- function(input, output, session) {
     # print(corrType)
     # print(nValue)
     # print(topNumber)
-    print ('input$corrTypeInput')
-    print (input$corrTypeInput)
-    print ('input$topNRows')
-    print (input$corrThresholdInput)
+    # print ('input$corrTypeInput')
+    # print (input$corrTypeInput)
+    # print ('input$topNRows')
+    # print (input$corrThresholdInput)
     output$contents <- renderDT({
         tryCatch(
             {
@@ -317,15 +326,6 @@ server <- function(input, output, session) {
                     )
                 ## TANIMOTO ave colums.
                 # df_result$mean_pod_tanimoto <- rowMeans(df_result[c('pod_log_value','tanimoto')], na.rm=FALSE )
-                # df_result$mean_wauc_tanimoto <- rowMeans(df_result[c("wauc_log_value",'tanimoto')], na.rm=FALSE )
-                # df_result$mean_acc_tanimoto <- rowMeans(df_result[c("acc_log_value",'tanimoto')], na.rm=FALSE )
-                # df_result$mean_ac50_tanimoto <- rowMeans(df_result[c("ac50_log_value",'tanimoto')], na.rm=FALSE )
-                # df_result$mean_acb_tanimoto <- rowMeans(df_result[c("acb_log_value",'tanimoto')], na.rm=FALSE )
-                # 
-                # add columns. two ways. 
-                # df_result$newColumn1 <- (df_result$pod_log_value + df_result$wauc_log_value)/2
-                # df_result$newColumn3 <- rowMeans(df_result[c("pod_log_value",'wauc_log_value')], na.rm=FALSE )
-                
             },
             error = function(e) {
                 # return a safeError if a parsing error occurs
@@ -334,20 +334,6 @@ server <- function(input, output, session) {
         )
         df_export <<- df_result
         return(df_result)
-        # return(datatable(df_result,
-        #                  extensions = 'Buttons',
-        #                  options = list(
-        #                     dom = 'Bliftsp',
-        #                     buttons =
-        #                             list('copy',
-        #                             list(
-        #                                  extend = 'collection',
-        #                                  buttons = c('csv', 'excel', 'pdf'),
-        #                                  text = 'Download'
-        #                             )
-        #                         )
-        #          )
-        #        ))
     }
     )
     })
@@ -368,22 +354,10 @@ server <- function(input, output, session) {
                 )
       })
     })
+
     
-    observeEvent(input$ClipboardButton,  {
-      # print ('hello zw')
-      # datasetInput <- reactive({
-      #   switch(input$exportOptionButton,
-      #          'thresholdCase' = df_export$chemical_id[1],
-      #          'topRowsCase' =  df_export$tox21_id[1],
-      #          'selectRowsCase' = df_export$chemicalname[1],
-      #          'allCase' =  df_export$casrn[1],
-      #   )
-      # })
-      try(
-        # datasetInput()
-        clipr::write_clip(paste (head(df_export$casrn,10),10, sep = " ", collapse = NULL))
-      )      
-      })
+    
+    # Add clipboard buttons
 }
 
 # Create Shiny app ----
