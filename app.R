@@ -13,20 +13,16 @@ library(ggplot2)
 library(clipr)
 library(rclipboard)
 library(writexl)
-# library(xlsx)
+library(shinyWidgets)
 
 
 # 
 # Define UI for data upload app ----
 ## use dbconecnt
 
-
 onStop(function() {
     dbDisconnect(db)
 })
-
-
-
 dw <- config::get('dbconnection')
 db <- dbConnect(odbc(),
                       Driver = dw$driver,
@@ -53,28 +49,72 @@ df_export <- data.frame()
 
 
 ui <- fluidPage(
-    
+    setBackgroundColor(color = "#F0F8FF"),
+    tags$head(tags$style(
+        HTML(".shiny-notification {
+              height: 100px;
+              width: 800px;
+              position:fixed;
+              top: calc(50% - 50px);;
+              left: calc(50% - 400px);;
+            }
+           "
+        )
+      )
+      ),
     # App title ----
-    titlePanel("CB"),
+    titlePanel("Tox21 Correlation Browser"),
     # # Sidebar layout with input and output definitions ----
       tabsetPanel(
         tabPanel("About", 
-                 h1("Corroleation Browser Introduction"),
-                 h4("This is first demo of correlation browser from Zicong.
-                        Correlation Browser is a database demo website application built by R, 
-                    Shiny. User can select chemical name and dataset from the UI, 
-                    and UI queries data from database by postgres, 
-                    then renders table and showes in UI as a tableset."),
-                 h4("The Gitlab link"),
-                 a("https://gitlab.niehs.nih.gov/bsb/correlation_browser"),
                  br(),
-                 h4("The application web link"),
-                 a("https://sandbox-staging.ntp.niehs.nih.gov/rsconnect/connect/#/apps/16/access"),
+                 
+                 HTML("<strong>Usage:</strong> Given a chemical from the Tox21 library, 
+                 the correlation browser allows one to identify other chemicals 
+                 from the library that are highly correlated in terms of activity
+                 across all the Tox21 assays.
+                 <br> <br/>
+                 This can be used to provide insight into specific 
+                 Tox21 chemicals, or to generate sets of similar chemicals 
+                 to be used in subsequent read across or enrichment type analysis. 
+                 <br> <br/>
+                 <strong>Approach:</strong> For each tox21 chemical and assay, a dose response curve
+                   is computed and the following curve-based measures are generated:  
+                 <ul>
+                          <li>POD:	Point of departure</li>
+                          <li>WAUC:	Weighted area under the curve</li>
+                          <li>AC50:	Activity concentration at 50% of maximal activity</li>
+                          <li>ACB:	Activity concentration at baseline</li>
+                          <li>ACC:	Activity concentration at cut-off </li>
+                 </ul> 
+                 The correlation between each pair of chemicals across all
+                 assays for each of the curve-based measures is then generated.  
+                 The browser allows one to retrieve the top correlated chemicals 
+                 to a given chemical using any of the measures.  In addition, 
+                 the browser provides the structural similarity between each chemical 
+                 pair based on the Tanimoto similarity algorithm.
+                 <br> <br/> 
+                 Note: For a given chemical, 
+                 it may not be feasible to compute all the 
+                 curve-related measures for each assay, 
+                 e.g., for chemicals showing an unchanging dose response.
+                 To handle this, the browser allows one to set the minimum
+                 number of valid matching assays used in generating 
+                 the correlation value when retrieving correlated chemicals, 
+                 this is termed the Correlation N Value in the browser.   
+                 <br> <br/> 
+                 "),
+                 br(),
+                
+                 img(src = "image1.png", height = 500, width = 500),
+                 br(),
+                 HTML("The browser is open source and code is available at:
+                        <a>https://gitlab.niehs.nih.gov/bsb/correlation_browser <a/>")
                  ),
         tabPanel("Main Page", 
                  fluidPage(
                    column(6,
-                          h1("Configure results to retrieve"),
+                          h3("Configure results to retrieve"),
                           selectizeInput("tox21IdInput",
                                          label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASN || id", 
                                          choices =  c('', choicesListTox21Id), 
@@ -105,19 +145,14 @@ ui <- fluidPage(
                                          width = "40%"),
                           bsTooltip("topNumberInput", "Select number of rows you want to collect",
                                     "right"),
-                          
-                          # updateSelectInput(session, inputId, label = NULL, choices = NULL,
-                          #                   selected = NULL)
-                          # br(),
+
                           actionButton("startButton", label =  "Start", width = "40%",
                                        style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
                           
                    ), 
-                   # box(
-                   #   title = "Select results to export",
                    fluidRow(
                      
-                     h1("Select results to export"),
+                     h3("Select results to export"),
                      box(width = 6, 
                          splitLayout(
                            radioButtons("exportOptionButton", "Export Option",
@@ -144,17 +179,12 @@ ui <- fluidPage(
                             uiOutput("clipBtn"),
                             br(),
                             uiOutput("clipCarsnBtn"),
-                            
-                            # rclipButton("clipBtn", label =  "Clipboard", paste(head(df_export$casrn,10),10, sep = " ", collapse = NULL), icon("clipboard")),
-                            # rclipButton("clipCarsnBtn", label =  "Copy Carsn", paste(head(df_export$casrn,10),10, sep = " ", collapse = NULL), icon("clipboard"))
-                            # 
-                            
                             ),
 
                    ),
                    
                    mainPanel(
-                     # br(),
+                     br(),
                      DTOutput('contents'),
                    ),
                  ),
@@ -172,6 +202,8 @@ server <- function(input, output, session) {
 
 
     datasetInput <- reactive({
+      
+      # event reactive
       switch(input$exportOptionButton, 
              #corrThresholdInput
              # next line part code ref: https://stackoverflow.com/questions/27197617/filter-data-frame-by-character-column-name-in-dplyr
@@ -233,32 +265,25 @@ server <- function(input, output, session) {
     })
     
     observeEvent(input$startButton, {
-    showNotification("Querying data")
     nValue = input$nValueInput
     # this 2 lines: split the tox21Idinput String by ||, then get the last
     #  list element (id) as base_id. It is the input of query 
     Split = strsplit(input$tox21IdInput, "[|| ]")
     base_id = Split[[1]][length(Split[[1]])]
     topNumber = input$topNumberInput
-    # print(base_id)
-    # print(corrNValueType)
-    # print(corrType)
-    # print(nValue)
-    # print(topNumber)
-    # print ('input$corrTypeInput')
-    # print (input$corrTypeInput)
-    # print ('input$topNRows')
-    # print (input$corrThresholdInput)
+    corrType = input$corrTypeInput
     output$contents <- renderDT({
+        
         tryCatch(
             {
                 ## switch case option, expecially for tanimoto case, tanimoto does not require N value.
                 ## https://www.tutorialgateway.org/r-switch-statement/
                 ## https://www.guru99.com/r-if-else-elif-statement.html
-                if (input$corrTypeInput == "tanimoto" ) {
+              withProgress(message = "Querying data",
+                           
+                if (corrType == "tanimoto" ) {
 
-                  corrType = input$corrTypeInput
-                    corrNValueType = input$corrTypeInput
+                    corrNValueType = corrType
                     psqlcmd <- paste('select * from vw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and ', corrType,' is not null
@@ -270,23 +295,21 @@ server <- function(input, output, session) {
                     dbClearResult(top_corr)
                 } else {
 
-                    corrType = paste(input$corrTypeInput, '_log_value',sep = "")
-                    corrNValueType = paste(input$corrTypeInput, '_n',sep = "")
+                    corrType_2 = paste(corrType, '_log_value',sep = "")
+                    corrNValueType = paste(corrType, '_n',sep = "")
                     psqlcmd <- paste('select * from vw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and (', corrNValueType,' >= ?)
-                            and ', corrType,' is not null
+                            and ', corrType_2,' is not null
                             and tanimoto is not null
-                            order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
+                            order by ', corrType_2,' desc, base_chemical_id asc, corr_chemical_id 
                             asc limit (?)')
                     top_corr <- dbSendQuery(db, psqlcmd)
                     dbBind(top_corr, list(base_id, base_id , nValue,  topNumber))
                     df_result <- dbFetch(top_corr)
                     dbClearResult(top_corr)
                 }
-               # print(psqlcmd)
-                # updateActionButton(session, "startButton", "Start")
-              
+        )
                 ### This part is for swap element if base_id == corr_chemical_id.
                 ##  then swap between corr and base.
                 for(i in 1:dim(df_result)[1]) {
@@ -304,8 +327,6 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
-                # df_result2 <<- df_result
-                ## drops the select columns 
                 drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casrn")
                 # df_result <- df_result[ , !(names(df_result) %in% drops)]
                     ## first drop those columns with those column names
@@ -326,16 +347,19 @@ server <- function(input, output, session) {
                     )
                 ## TANIMOTO ave colums.
                 # df_result$mean_pod_tanimoto <- rowMeans(df_result[c('pod_log_value','tanimoto')], na.rm=FALSE )
-            },
+            }
+            )
+            # )
             error = function(e) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
               }
-        )
         df_export <<- df_result
+        print (head(df_export,1))
         return(df_result)
     }
     )
+     
     })
 
     observeEvent(input$exportOptionButton, {
@@ -354,10 +378,6 @@ server <- function(input, output, session) {
                 )
       })
     })
-
-    
-    
-    # Add clipboard buttons
 }
 
 # Create Shiny app ----
