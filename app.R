@@ -45,7 +45,7 @@ choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
 )
 )
 #initialize it with empty vectors:
-df_export <- data.frame()
+# v$data <- data.frame()
 
 
 ui <- fluidPage(
@@ -57,8 +57,7 @@ ui <- fluidPage(
               position:fixed;
               top: calc(50% - 50px);;
               left: calc(50% - 400px);;
-            }
-           "
+            }"
         )
       )
       ),
@@ -148,7 +147,6 @@ ui <- fluidPage(
 
                           actionButton("startButton", label =  "Start", width = "40%",
                                        style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
-                          
                    ), 
                    fluidRow(
                      
@@ -156,10 +154,10 @@ ui <- fluidPage(
                      box(width = 6, 
                          splitLayout(
                            radioButtons("exportOptionButton", "Export Option",
-                                        c( 'Correlations above threshold' = "thresholdCase",
+                                        c('All' = "allCase", 
+                                          'Correlations above threshold' = "thresholdCase",
                                            'Top N rows' = "topRowsCase",
-                                           'Selected rows' = "selectRowsCase",
-                                           'All' = "allCase"
+                                           'Selected rows' = "selectRowsCase"
                                         )),
                            column(8, 
                 
@@ -169,17 +167,22 @@ ui <- fluidPage(
                          )
                      ),
                      column(6,
-                            downloadButton("CSVButton", label =  "CSV", width = "20%",
-                                         style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
-                            downloadButton("ExcelButton", label =  "Excel", width = "20%",
-                                         style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
-                            br(),
+                            # downloadButton("CSVButton", label =  "CSV", width = "20%",
+                            #              style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
+                            # downloadButton("ExcelButton", label =  "Excel", width = "20%",
+                            #              style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
+                            downloadButton("CSVButton", label =  "CSV", width = "20%"),
+                            # tags$head(tags$style(".butt{background-color:#337ab7;} .butt{color: #fff;} .butt{border-color: #2e6da4;}")),
+                            downloadButton("ExcelButton", label =  "Excel", width = "20%"),
+                            # tags$head(tags$style(".butt{background-color:#add8e6;} .butt{color: #337ab7;}")),
+                            # br(),
                             rclipboardSetup(),
-                            br(),
+                            # br(),
                             uiOutput("clipBtn"),
-                            br(),
+                            # tags$head(tags$style(".butt{background-color:#337ab7;} .butt{color: #fff;} .butt{border-color: #2e6da4;}")),
+                            # br(),
                             uiOutput("clipCarsnBtn"),
-                            ),
+                     ),
 
                    ),
                    
@@ -198,22 +201,22 @@ ui <- fluidPage(
 server <- function(input, output, session) {
     # reactivate shiny selectinput column
     # https://shiny.rstudio.com/reference/shiny/1.2.0/updateSelectInput.html
+  v <- reactiveValues(data = NULL)
+
   
-
-
+  
+  # event reactive
+  #corrThresholdInput
+  # next line part code ref: https://stackoverflow.com/questions/27197617/filter-data-frame-by-character-column-name-in-dplyr
+  ## for the selectRowsCase, chech 
+  ## https://stackoverflow.com/questions/52931732/download-selected-rows-in-dt
+  ## basically (tableName)_rows_selected
     datasetInput <- reactive({
-      
-      # event reactive
       switch(input$exportOptionButton, 
-             #corrThresholdInput
-             # next line part code ref: https://stackoverflow.com/questions/27197617/filter-data-frame-by-character-column-name-in-dplyr
-             'thresholdCase' = filter(df_export, !!as.symbol(input$corrTypeInput) >= input$corrThresholdInput),
-             'topRowsCase' =  head(df_export, input$topNRows), 
-             ## for the selectRowsCase, chech 
-             ## https://stackoverflow.com/questions/52931732/download-selected-rows-in-dt
-             ## basically (tableName)_rows_selected
-             'selectRowsCase' = df_export[input$contents_rows_selected,], 
-             'allCase' =  df_export, 
+             'thresholdCase' = filter(v$data, !!as.symbol(input$corrTypeInput) >= input$corrThresholdInput),
+             'topRowsCase' =  head(v$data, input$topNRows), 
+             'selectRowsCase' = v$data[input$contents_rows_selected,], 
+             'allCase' =  v$data, 
       )
     })
     
@@ -240,7 +243,7 @@ server <- function(input, output, session) {
     )
     # Add clipboard buttons
     output$clipBtn <- renderUI({
-      # if (is.null(df_export))
+      # if (is.null(v$data))
       #   return()
       result = paste((sapply(datasetInput(), as.character)), sep = " ", collapse = ' ')
       rclipButton("clipBtn", 
@@ -249,13 +252,14 @@ server <- function(input, output, session) {
                   # clipText =  datasetInput(),
                   width = "20%",
                   icon("clipboard"))
+
     })
     # Add clipboard buttons
     output$clipCarsnBtn <- renderUI({
-      # if (is.null(df_export)) {
+      # if (is.null(v$data)) {
       if (is.null(input$topNRows)) 
         return()
-      result = paste(head(df_export$casrn,input$topNRows), sep = " ", collapse = ' ')
+      result = paste(head(v$data$casrn,input$topNRows), sep = " ", collapse = ' ')
       rclipButton("clipCarsnBtn",
                   "carsn rclipButton",
                   # clipText =  "Bisphenol",
@@ -354,8 +358,9 @@ server <- function(input, output, session) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
               }
-        df_export <<- df_result
-        print (head(df_export,1))
+        v$data <- df_result
+        # print (head(v$data,1))
+        # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
         return(df_result)
     }
     )
