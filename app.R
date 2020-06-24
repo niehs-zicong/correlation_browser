@@ -283,7 +283,7 @@ server <- function(input, output, session) {
                 ## switch case option, expecially for tanimoto case, tanimoto does not require N value.
                 ## https://www.tutorialgateway.org/r-switch-statement/
                 ## https://www.guru99.com/r-if-else-elif-statement.html
-              withProgress(message = "Querying data",
+              withProgress(message = "Querying data",value = 0.5, 
                            
                 if (corrType == "tanimoto" ) {
 
