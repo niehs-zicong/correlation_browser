@@ -1,20 +1,20 @@
 default:
   dbconnection:
     driver: 'PostgreSQL Driver'
-    server: 'odsdb'
+    server: '10.98.105.92'
     uid: 'ntp_enricher'
     pwd: 'ntp_enricher'
     port: 5432
-    database: 'enricher_correlation_proc'  
+    database: 'enricher_correlation'  
 
 rsconnect-ntp-dev:
   dbconnection:
     driver: 'PostgreSQL'
-    server: '10.98.105.191'
+    server: '10.98.105.92'
     uid: 'ntp_enricher'
     pwd: 'ntp_enricher'
     port: 5432
-    database: 'enricher_correlation_proc'  
+    database: 'enricher_correlation'  
      
     
 rsconnect-enricher-server:
@@ -38,9 +38,10 @@ rsconnect-ntp-dev-oldversion:
     
 rsconnect-ntp-dev-anotherversion:
   dbconnection:
-    driver: 'PostgreSQL'
-    server: '10.98.105.191'
+    driver: 'PostgreSQL Driver'
+    server: 'odsdb'
     uid: 'ntp_enricher'
     pwd: 'ntp_enricher'
     port: 5432
     database: 'enricher_correlation_proc'  
+

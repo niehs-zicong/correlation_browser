@@ -14,6 +14,7 @@ library(clipr)
 library(rclipboard)
 library(writexl)
 library(shinyWidgets)
+library(plotly)
 
 
 # 
@@ -39,7 +40,7 @@ print (db)
 choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          tbl[c("gsid")]$gsid,
                                          tbl[c("chemical_name")]$chemical_name, 
-                                         tbl[c("casn")]$casn,
+                                         tbl[c("casrn")]$casrn,
                                          tbl[c("id")]$id,
                                          sep = " || "
 )
@@ -189,6 +190,8 @@ ui <- fluidPage(
                    mainPanel(
                      br(),
                      DTOutput('contents'),
+                     br(),
+                     plotlyOutput('plot',width = "200%", height = "600px")
                    ),
                  ),
                  )
@@ -334,7 +337,7 @@ server <- function(input, output, session) {
                 drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casrn")
                 # df_result <- df_result[ , !(names(df_result) %in% drops)]
                     ## first drop those columns with those column names
-                df_result <- df_result[ , !(names(df_result) %in% drops)] %>% 
+                df_result <<- df_result[ , !(names(df_result) %in% drops)] %>% 
                     ## save data 3 digits limit after decimals.
                     mutate_if(is.numeric, round, digits = 3) %>% 
                     ## rename column names
@@ -343,11 +346,11 @@ server <- function(input, output, session) {
                         tox21_id = corr_tox21_id,
                         chemicalname = corr_chemicalname, 
                         casrn = corr_casrn,
-                        wauc = wauc_log_value,
-                        ac50 = ac50_log_value,
-                        pod = pod_log_value,
-                        acb = acb_log_value,
-                        acc = acc_log_value,     
+                        wauc_correlation = wauc_log_value,
+                        ac50_correlation = ac50_log_value,
+                        pod_correlation = pod_log_value,
+                        acb_correlation = acb_log_value,
+                        acc_correlation = acc_log_value,     
                     )
                 ## TANIMOTO ave colums.
                 # df_result$mean_pod_tanimoto <- rowMeans(df_result[c('pod_log_value','tanimoto')], na.rm=FALSE )
@@ -364,7 +367,23 @@ server <- function(input, output, session) {
         return(df_result)
     }
     )
-     
+    #  
+    output$plot <- renderPlotly({
+
+      m <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
+                       "acb_log_value", "acc_log_value", "tanimoto"),]
+      plot1 <- plot_ly(
+
+        x = m["corr_chemicalname",],
+        y = c("wauc_log_value", "ac50_log_value", "pod_log_value",
+              "acb_log_value", "acc_log_value", "tanimoto"),
+        z = m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
+                "acb_log_value", "acc_log_value", "tanimoto"),],
+        type = "heatmap"
+      )
+
+    })
+    
     })
 
     observeEvent(input$exportOptionButton, {
