@@ -191,7 +191,7 @@ ui <- fluidPage(
                      br(),
                      DTOutput('contents'),
                      br(),
-                     plotlyOutput('plot',width = "200%", height = "600px")
+                     plotlyOutput('plot',width = "150%", height = "400px")
                    ),
                  ),
                  )
@@ -367,23 +367,34 @@ server <- function(input, output, session) {
         return(df_result)
     }
     )
-    #  
-    output$plot <- renderPlotly({
 
+    output$plot <- renderPlotly({
+    #
       m <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
                        "acb_log_value", "acc_log_value", "tanimoto"),]
-      plot1 <- plot_ly(
 
+      p <- plot_ly(
+        # height = "100px",
         x = m["corr_chemicalname",],
-        y = c("wauc_log_value", "ac50_log_value", "pod_log_value",
-              "acb_log_value", "acc_log_value", "tanimoto"),
-        z = m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
-                "acb_log_value", "acc_log_value", "tanimoto"),],
+        y = c("tanimoto"),
+        z = as.matrix(t(m["tanimoto",])),
         type = "heatmap"
       )
+      q <- plot_ly(
+        x = m["corr_chemicalname",],
+        y = c("wauc_log_value", "ac50_log_value", "pod_log_value",
+              "acb_log_value", "acc_log_value"),
 
+        z =  m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
+                 "acb_log_value", "acc_log_value"),],
+        type = "heatmap"
+      )
+      subplot(
+        p, q,
+        nrows = 2, margin = 0.05, shareX = TRUE
+      )
     })
-    
+
     })
 
     observeEvent(input$exportOptionButton, {
