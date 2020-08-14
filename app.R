@@ -191,7 +191,9 @@ ui <- fluidPage(
                      br(),
                      DTOutput('contents'),
                      br(),
-                     plotlyOutput('plot',width = "150%", height = "400px")
+                     plotlyOutput('plot',width = "250%", height = "550px")
+                     # plotlyOutput('plot',width = "170%", height = "600px")
+                     
                    ),
                  ),
                  )
@@ -374,25 +376,61 @@ server <- function(input, output, session) {
                        "acb_log_value", "acc_log_value", "tanimoto"),]
 
       p <- plot_ly(
-        # height = "100px",
-        x = m["corr_chemicalname",],
+        x = zz["chemicalname",],
         y = c("tanimoto"),
-        z = as.matrix(t(m["tanimoto",])),
-        type = "heatmap"
-      )
+        z = as.matrix(t(zz["tanimoto",])),
+        type = "heatmap",
+        colorbar=list(
+          title = "tanimoto",
+          x = -0.1, 
+          y = 0.7, 
+          len = 0.5
+        )
+      ) 
       q <- plot_ly(
-        x = m["corr_chemicalname",],
-        y = c("wauc_log_value", "ac50_log_value", "pod_log_value",
-              "acb_log_value", "acc_log_value"),
-
-        z =  m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
-                 "acb_log_value", "acc_log_value"),],
-        type = "heatmap"
-      )
+        x = zz["chemicalname",],
+        y = c("wauc_correlation", "ac50_correlation", "pod_correlation",
+              "acb_correlation", "acc_correlation"),
+        
+        z =  zz[c("wauc_correlation", "ac50_correlation", "pod_correlation",
+                  "acb_correlation", "acc_correlation"),],
+        type = "heatmap",
+        colorbar=list(
+          title = "rest",
+          x = -0.1, 
+          y = 0.2, 
+          len = 0.5
+        ) 
+      ) 
       subplot(
-        p, q,
-        nrows = 2, margin = 0.05, shareX = TRUE
+        p,
+        q, 
+        nrows = 2,
+        shareX = TRUE
       )
+      
+      # p <- plot_ly(
+      #   # height = "100px",
+      #   x = m["corr_chemicalname",],
+      #   y = c("tanimoto"),
+      #   z = as.matrix(t(m["tanimoto",])),
+      #   type = "heatmap"
+      # )
+      # q <- plot_ly(
+      #   x = m["corr_chemicalname",],
+      #   y = c("wauc_log_value", "ac50_log_value", "pod_log_value",
+      #         "acb_log_value", "acc_log_value"),
+      # 
+      #   z =  m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
+      #            "acb_log_value", "acc_log_value"),],
+      #   type = "heatmap"
+      # )
+      # subplot(
+      #   p, q,
+      #   nrows = 2, 
+      #   # margin = 0.05, 
+      #   shareX = TRUE
+      # )
     })
 
     })
