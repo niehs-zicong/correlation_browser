@@ -376,61 +376,40 @@ server <- function(input, output, session) {
                        "acb_log_value", "acc_log_value", "tanimoto"),]
 
       p <- plot_ly(
-        x = zz["chemicalname",],
+        x = m["corr_chemicalname",],
         y = c("tanimoto"),
-        z = as.matrix(t(zz["tanimoto",])),
+        z = as.matrix(t(m["tanimoto",])),
         type = "heatmap",
+        # height = "100px",
         colorbar=list(
           title = "tanimoto",
-          x = -0.1, 
-          y = 0.7, 
-          len = 0.5
+          x = -0.15,
+          y = 0.5,
+          len = 1
         )
-      ) 
+      )
       q <- plot_ly(
-        x = zz["chemicalname",],
-        y = c("wauc_correlation", "ac50_correlation", "pod_correlation",
-              "acb_correlation", "acc_correlation"),
-        
-        z =  zz[c("wauc_correlation", "ac50_correlation", "pod_correlation",
-                  "acb_correlation", "acc_correlation"),],
+        x = m["corr_chemicalname",],
+        y = c("wauc", "ac50", "pod",
+              "acb", "acc"),
+
+        z =  m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
+                 "acb_log_value", "acc_log_value"),],
         type = "heatmap",
         colorbar=list(
-          title = "rest",
-          x = -0.1, 
-          y = 0.2, 
-          len = 0.5
-        ) 
-      ) 
+          title = "correlation",
+          x = -0.1,
+          y = 0.5,
+          len = 1
+        )
+      )
       subplot(
         p,
-        q, 
+        q,
         nrows = 2,
         shareX = TRUE
       )
-      
-      # p <- plot_ly(
-      #   # height = "100px",
-      #   x = m["corr_chemicalname",],
-      #   y = c("tanimoto"),
-      #   z = as.matrix(t(m["tanimoto",])),
-      #   type = "heatmap"
-      # )
-      # q <- plot_ly(
-      #   x = m["corr_chemicalname",],
-      #   y = c("wauc_log_value", "ac50_log_value", "pod_log_value",
-      #         "acb_log_value", "acc_log_value"),
-      # 
-      #   z =  m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
-      #            "acb_log_value", "acc_log_value"),],
-      #   type = "heatmap"
-      # )
-      # subplot(
-      #   p, q,
-      #   nrows = 2, 
-      #   # margin = 0.05, 
-      #   shareX = TRUE
-      # )
+
     })
 
     })
