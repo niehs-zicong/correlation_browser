@@ -409,7 +409,6 @@ server <- function(input, output, session) {
         nrows = 2,
         shareX = TRUE
       )
-
     })
 
     })
