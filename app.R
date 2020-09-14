@@ -336,24 +336,31 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
-                drops <- c("base_chemical_id","base_tox21_id","base_chemicalname","base_casrn")
-                # df_result <- df_result[ , !(names(df_result) %in% drops)]
+                # drops <- c("base_chemical_id","chemicalname","base_tox21_id","base_chemicalname","base_casrn")
+                # keeps <- c("corr_chemicalname","corr_chemical_id","corr_tox21_id","corr_casrn","wauc_log_value"
+                #            ,"ac50_log_value","pod_log_value","acb_log_value","acc_log_value","tanimoto")
                     ## first drop those columns with those column names
-                df_result <<- df_result[ , !(names(df_result) %in% drops)] %>% 
+                # df_result <- df_result[ , !(names(df_result) %in% drops)] %>% 
+                df_result <- df_result %>% 
+                  rename(
+                    chemical_id = corr_chemical_id,
+                    tox21_id = corr_tox21_id,
+                    chemicalname = corr_chemicalname, 
+                    casrn = corr_casrn,
+                    wauc_correlation = wauc_log_value,
+                    ac50_correlation = ac50_log_value,
+                    pod_correlation = pod_log_value,
+                    acb_correlation = acb_log_value,
+                    acc_correlation = acc_log_value,     
+                  )  %>% 
+                  select(chemicalname, chemical_id, tox21_id, 
+                         wauc_correlation, ac50_correlation,
+                         pod_correlation,acb_correlation, 
+                         acc_correlation, tanimoto) %>% 
                     ## save data 3 digits limit after decimals.
-                    mutate_if(is.numeric, round, digits = 3) %>% 
+                  mutate_if(is.numeric, round, digits = 3) 
                     ## rename column names
-                    rename(
-                        chemical_id = corr_chemical_id,
-                        tox21_id = corr_tox21_id,
-                        chemicalname = corr_chemicalname, 
-                        casrn = corr_casrn,
-                        wauc_correlation = wauc_log_value,
-                        ac50_correlation = ac50_log_value,
-                        pod_correlation = pod_log_value,
-                        acb_correlation = acb_log_value,
-                        acc_correlation = acc_log_value,     
-                    )
+
                 ## TANIMOTO ave colums.
                 # df_result$mean_pod_tanimoto <- rowMeans(df_result[c('pod_log_value','tanimoto')], na.rm=FALSE )
             }
@@ -362,7 +369,7 @@ server <- function(input, output, session) {
             error = function(e) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
-              }
+            }
         v$data <- df_result
         # print (head(v$data,1))
         # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
@@ -372,11 +379,12 @@ server <- function(input, output, session) {
 
     output$plot <- renderPlotly({
     #
-      m <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
-                       "acb_log_value", "acc_log_value", "tanimoto"),]
-
+      # m <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
+      #                  "acb_log_value", "acc_log_value", "tanimoto"),]
+      m <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
+                               pod_correlation, acb_correlation, acc_correlation, tanimoto))
       p <- plot_ly(
-        x = m["corr_chemicalname",],
+        x = m["chemicalname",],
         y = c("tanimoto"),
         z = as.matrix(t(m["tanimoto",])),
         type = "heatmap",
@@ -389,12 +397,12 @@ server <- function(input, output, session) {
         )
       )
       q <- plot_ly(
-        x = m["corr_chemicalname",],
+        x = m["chemicalname",],
         y = c("wauc", "ac50", "pod",
               "acb", "acc"),
 
-        z =  m[c("wauc_log_value", "ac50_log_value", "pod_log_value",
-                 "acb_log_value", "acc_log_value"),],
+        z =  m[c("wauc_correlation", "ac50_correlation", "pod_correlation",
+                 "acb_correlation", "acc_correlation"),],
         type = "heatmap",
         colorbar=list(
           title = "correlation",
@@ -407,6 +415,7 @@ server <- function(input, output, session) {
         p,
         q,
         nrows = 2,
+        heights = c(0.2, 0.8),
         shareX = TRUE
       )
     })
