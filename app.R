@@ -391,6 +391,27 @@ server <- function(input, output, session) {
     #
       # m1 <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
       #                  "acb_log_value", "acc_log_value", "tanimoto"),]
+      purityList = vector(mode="list", length=15)
+      names(purityList) = c('ND', 'A', 'M', 'D', 'Fns', 'F', 'Z', 'Ac'
+                     , 'Fc', 'B', 'C', 'I', 'Cc', 'Bc', 'W')
+      purityList[['ND']] <- 0 
+      purityList[['A']] <- 1
+      purityList[['M']] <- 0.5 
+      purityList[['D']] <- 0.25
+      purityList[['Fns']] <- 0 
+      purityList[['F']] <- 0.25 
+      purityList[['Z']] <- 0.125 
+      purityList[['Ac']] <- 0.9 
+      purityList[['Fc']] <- 0.8 
+      purityList[['B']] <- 0.75 
+      purityList[['C']] <- 0.5 
+      purityList[['I']] <- 0.25 
+      purityList[['Cc']] <- 0.375 
+      purityList[['Bc']] <- 0.475 
+      purityList[['W']] <- 0.1 
+      
+      purityList <<- purityList
+
       m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
                                pod_correlation, acb_correlation, acc_correlation, tanimoto))
       p1 <- plot_ly(
@@ -424,19 +445,12 @@ server <- function(input, output, session) {
       
       m2 <- t(v$data %>%  select(chemicalname, base_purity_t0, 
                                 base_purity_t4, corr_purity_t0, corr_purity_t4))  
+      
       purityCheck = input$purityCheckInput
-      
-      count <- 0
-      for (val in x) {
-        if(val %% 2 == 0)  count = count+1
+      for (val in purityCheck) {
+        m2[m2 == val] <- purityList[[val]]
       }
-      try(
-        m2[m2 == purityCheck[1]] <- 1,
-        m2[m2 == purityCheck[2]] <- 0.5,
-        m2[m2 == purityCheck[3]] <- 0.25
-      )
-
-      
+      m2 <<- m2
       p3 <- plot_ly(
         x = m2["chemicalname",],
         y = c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
