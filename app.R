@@ -143,11 +143,19 @@ ui <- fluidPage(
                                          choices =  c('', 10, 25, 50, 100, 500, 1000),
                                          selected = 100,
                                          width = "40%"),
+
                           bsTooltip("topNumberInput", "Select number of rows you want to collect",
                                     "right"),
 
                           actionButton("startButton", label =  "Start", width = "40%",
                                        style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
+                          
+                          checkboxGroupInput("purityCheckInput", label = h3("Purity Input Group"), 
+                                             inline = TRUE,
+                                             choices =  c('ND', 'A', 'M', 'D', 'Fns', 'F', 'Z', 'Ac'
+                                                          , 'Fc', 'B', 'C', 'I', 'Cc', 'Bc', 'W')
+                          ),
+                          
                    ), 
                    fluidRow(
                      
@@ -163,7 +171,6 @@ ui <- fluidPage(
                            column(8, 
                 
                                   uiOutput("radioInputUI"),
-                                  
                            )
                          )
                      ),
@@ -207,9 +214,6 @@ server <- function(input, output, session) {
     # reactivate shiny selectinput column
     # https://shiny.rstudio.com/reference/shiny/1.2.0/updateSelectInput.html
   v <- reactiveValues(data = NULL)
-
-  
-  
   # event reactive
   #corrThresholdInput
   # next line part code ref: https://stackoverflow.com/questions/27197617/filter-data-frame-by-character-column-name-in-dplyr
@@ -318,7 +322,9 @@ server <- function(input, output, session) {
                     df_result <- dbFetch(top_corr)
                     dbClearResult(top_corr)
                 }
-        )
+            )
+                # z1 <<- df_result
+              
                 ### This part is for swap element if base_id == corr_chemical_id.
                 ##  then swap between corr and base.
                 for(i in 1:dim(df_result)[1]) {
@@ -341,6 +347,8 @@ server <- function(input, output, session) {
                 #            ,"ac50_log_value","pod_log_value","acb_log_value","acc_log_value","tanimoto")
                     ## first drop those columns with those column names
                 # df_result <- df_result[ , !(names(df_result) %in% drops)] %>% 
+                # z2 <<- df_result
+                
                 df_result <- df_result %>% 
                   rename(
                     chemical_id = corr_chemical_id,
@@ -356,7 +364,9 @@ server <- function(input, output, session) {
                   select(chemicalname, chemical_id, tox21_id, 
                          wauc_correlation, ac50_correlation,
                          pod_correlation,acb_correlation, 
-                         acc_correlation, tanimoto) %>% 
+                         acc_correlation, tanimoto, 
+                         base_purity_t0, base_purity_t4, corr_purity_t0, corr_purity_t4) %>%
+        
                     ## save data 3 digits limit after decimals.
                   mutate_if(is.numeric, round, digits = 3) 
                     ## rename column names
@@ -371,7 +381,7 @@ server <- function(input, output, session) {
                 stop(safeError(e))
             }
         v$data <- df_result
-        # print (head(v$data,1))
+        # z3 <<- df_result
         # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
         return(df_result)
     }
@@ -379,43 +389,75 @@ server <- function(input, output, session) {
 
     output$plot <- renderPlotly({
     #
-      # m <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
+      # m1 <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
       #                  "acb_log_value", "acc_log_value", "tanimoto"),]
-      m <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
+      m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
                                pod_correlation, acb_correlation, acc_correlation, tanimoto))
-      p <- plot_ly(
-        x = m["chemicalname",],
+      p1 <- plot_ly(
+        x = m1["chemicalname",],
         y = c("tanimoto"),
-        z = as.matrix(t(m["tanimoto",])),
+        z = as.matrix(t(m1["tanimoto",])),
         type = "heatmap",
         # height = "100px",
-        colorbar=list(
+        colorbar = list(
           title = "tanimoto",
-          x = -0.15,
+          x = -0.18,
           y = 0.5,
           len = 1
         )
       )
-      q <- plot_ly(
-        x = m["chemicalname",],
+      p2 <- plot_ly(
+        x = m1["chemicalname",],
         y = c("wauc", "ac50", "pod",
               "acb", "acc"),
 
-        z =  m[c("wauc_correlation", "ac50_correlation", "pod_correlation",
+        z =  m1[c("wauc_correlation", "ac50_correlation", "pod_correlation",
                  "acb_correlation", "acc_correlation"),],
         type = "heatmap",
         colorbar=list(
           title = "correlation",
-          x = -0.1,
+          x = -0.12,
           y = 0.5,
           len = 1
         )
       )
+      
+      m2 <- t(v$data %>%  select(chemicalname, base_purity_t0, 
+                                base_purity_t4, corr_purity_t0, corr_purity_t4))  
+      purityCheck = input$purityCheckInput
+      
+      count <- 0
+      for (val in x) {
+        if(val %% 2 == 0)  count = count+1
+      }
+      try(
+        m2[m2 == purityCheck[1]] <- 1,
+        m2[m2 == purityCheck[2]] <- 0.5,
+        m2[m2 == purityCheck[3]] <- 0.25
+      )
+
+      
+      p3 <- plot_ly(
+        x = m2["chemicalname",],
+        y = c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
+              "corr_purity_t4"),
+        z =  m2[c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
+                  "corr_purity_t4"),],
+        type = "heatmap",
+        colorbar = list(
+          title = "purity",
+          x = -0.06,
+          y = 0.5,
+          len = 1
+        )
+      )
+      
       subplot(
-        p,
-        q,
-        nrows = 2,
-        heights = c(0.2, 0.8),
+        p1,
+        p2,
+        p3,
+        nrows = 3,
+        heights = c(0.2, 0.5, 0.3),
         shareX = TRUE
       )
     })
