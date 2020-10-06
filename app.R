@@ -15,6 +15,8 @@ library(rclipboard)
 library(writexl)
 library(shinyWidgets)
 library(plotly)
+library(RColorBrewer)
+
 
 
 # 
@@ -116,7 +118,7 @@ ui <- fluidPage(
                    column(6,
                           h3("Configure results to retrieve"),
                           selectizeInput("tox21IdInput",
-                                         label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASN || id", 
+                                         label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASN || id || base_purity_t0 || base_purity_t4", 
                                          choices =  c('', choicesListTox21Id), 
                                          selected = NULL, 
                                          width = "60%"),
@@ -152,8 +154,9 @@ ui <- fluidPage(
                           
                           checkboxGroupInput("purityCheckInput", label = h3("Purity Input Group"), 
                                              inline = TRUE,
-                                             choices =  c('ND', 'A', 'M', 'D', 'Fns', 'F', 'Z', 'Ac'
-                                                          , 'Fc', 'B', 'C', 'I', 'Cc', 'Bc', 'W')
+                                             choices =  c('A', 'Ac', 'B' , 'Bc', 'C', 'Cc', 'D','ND', 'M', 'Fns', 'F', 'Z'
+                                                          , 'Fc', 'I', 'W'),
+                                             selected = c('A', 'Ac', 'B' , 'Bc', 'C', 'Cc', 'D')
                           ),
                           
                    ), 
@@ -342,13 +345,7 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
-                # drops <- c("base_chemical_id","chemicalname","base_tox21_id","base_chemicalname","base_casrn")
-                # keeps <- c("corr_chemicalname","corr_chemical_id","corr_tox21_id","corr_casrn","wauc_log_value"
-                #            ,"ac50_log_value","pod_log_value","acb_log_value","acc_log_value","tanimoto")
-                    ## first drop those columns with those column names
-                # df_result <- df_result[ , !(names(df_result) %in% drops)] %>% 
-                # z2 <<- df_result
-                
+
                 df_result <- df_result %>% 
                   rename(
                     chemical_id = corr_chemical_id,
@@ -394,24 +391,38 @@ server <- function(input, output, session) {
       purityList = vector(mode="list", length=15)
       names(purityList) = c('ND', 'A', 'M', 'D', 'Fns', 'F', 'Z', 'Ac'
                      , 'Fc', 'B', 'C', 'I', 'Cc', 'Bc', 'W')
-      purityList[['ND']] <- 0 
       purityList[['A']] <- 1
-      purityList[['M']] <- 0.5 
-      purityList[['D']] <- 0.25
-      purityList[['Fns']] <- 0 
-      purityList[['F']] <- 0.25 
-      purityList[['Z']] <- 0.125 
-      purityList[['Ac']] <- 0.9 
-      purityList[['Fc']] <- 0.8 
-      purityList[['B']] <- 0.75 
-      purityList[['C']] <- 0.5 
-      purityList[['I']] <- 0.25 
-      purityList[['Cc']] <- 0.375 
-      purityList[['Bc']] <- 0.475 
-      purityList[['W']] <- 0.1 
+      purityList[['Ac']] <- 1
+      purityList[['B']] <- 0.9
+      purityList[['Bc']] <- 0.9
+      purityList[['C']] <- 0.75
+      purityList[['Cc']] <- 0.75
+      purityList[['D']] <- 0.5
+      purityList[['ND']] <- 0.1
+      purityList[['M']] <- 0.1
+      purityList[['Fns']] <- 0
+      purityList[['F']] <- 0.1
+      purityList[['Z']] <- 0.1
+      purityList[['Fc']] <- 0.1
+      purityList[['I']] <- 0.1
+      purityList[['W']] <- 0.1
       
-      purityList <<- purityList
-
+      # purityList[['A']] <- 100
+      # purityList[['Ac']] <- 100
+      # purityList[['B']] <- 90 
+      # purityList[['Bc']] <- 90
+      # purityList[['C']] <- 75 
+      # purityList[['Cc']] <- 75
+      # purityList[['D']] <- 50
+      # purityList[['ND']] <- 10  
+      # purityList[['M']] <- 10 
+      # purityList[['Fns']] <- 0 
+      # purityList[['F']] <- 10 
+      # purityList[['Z']] <- 10  
+      # purityList[['Fc']] <- 10  
+      # purityList[['I']] <- 10  
+      # purityList[['W']] <- 10 
+      
       m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
                                pod_correlation, acb_correlation, acc_correlation, tanimoto))
       p1 <- plot_ly(
@@ -442,7 +453,6 @@ server <- function(input, output, session) {
           len = 1
         )
       )
-      
       m2 <- t(v$data %>%  select(chemicalname, base_purity_t0, 
                                 base_purity_t4, corr_purity_t0, corr_purity_t4))  
       
@@ -450,13 +460,20 @@ server <- function(input, output, session) {
       for (val in purityCheck) {
         m2[m2 == val] <- purityList[[val]]
       }
-      m2 <<- m2
+      # purityList <<- purityList
+      # m2 <<- m2
+      palette <- colorRampPalette(c("darkblue", "blue", "lightblue1",
+                                    "green","yellow", "red", "darkred"))
+      set.seed(9876) 
+      # hmdata <- matrix(data = sample(x = 1:10^6, size = 100*100), nrow = 100, ncol = 100)
+      # p3 <- plot_ly(z = hmdata, colors = palette(50), type = "heatmap")
       p3 <- plot_ly(
         x = m2["chemicalname",],
         y = c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
               "corr_purity_t4"),
         z =  m2[c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
                   "corr_purity_t4"),],
+        colors = palette(50),
         type = "heatmap",
         colorbar = list(
           title = "purity",
