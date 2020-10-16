@@ -406,22 +406,22 @@ server <- function(input, output, session) {
       purityList[['Fc']] <- 0.1
       purityList[['I']] <- 0.1
       purityList[['W']] <- 0.1
-      
+
       # purityList[['A']] <- 100
       # purityList[['Ac']] <- 100
-      # purityList[['B']] <- 90 
+      # purityList[['B']] <- 90
       # purityList[['Bc']] <- 90
-      # purityList[['C']] <- 75 
+      # purityList[['C']] <- 75
       # purityList[['Cc']] <- 75
       # purityList[['D']] <- 50
-      # purityList[['ND']] <- 10  
-      # purityList[['M']] <- 10 
-      # purityList[['Fns']] <- 0 
-      # purityList[['F']] <- 10 
-      # purityList[['Z']] <- 10  
-      # purityList[['Fc']] <- 10  
-      # purityList[['I']] <- 10  
-      # purityList[['W']] <- 10 
+      # purityList[['ND']] <- 10
+      # purityList[['M']] <- 10
+      # purityList[['Fns']] <- 0
+      # purityList[['F']] <- 10
+      # purityList[['Z']] <- 10
+      # purityList[['Fc']] <- 10
+      # purityList[['I']] <- 10
+      # purityList[['W']] <- 10
       
       m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
                                pod_correlation, acb_correlation, acc_correlation, tanimoto))
@@ -462,15 +462,16 @@ server <- function(input, output, session) {
       }
       # purityList <<- purityList
       # m2 <<- m2
-      palette <- colorRampPalette(c("darkblue", "blue", "lightblue1",
-                                    "green","yellow", "red", "darkred"))
-      set.seed(9876) 
+      # palette <- colorRampPalette(c("darkblue", "blue", "lightblue1",
+      #                               "green","yellow", "red", "darkred"))
+      # set.seed(9876) 
       # hmdata <- matrix(data = sample(x = 1:10^6, size = 100*100), nrow = 100, ncol = 100)
       # p3 <- plot_ly(z = hmdata, colors = palette(50), type = "heatmap")
+      
       p3 <- plot_ly(
         x = m2["chemicalname",],
-        y = c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
-              "corr_purity_t4"),
+        y = c("base_t0", "base_t4", "corr_t0",
+              "corr_t4"),
         z =  m2[c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
                   "corr_purity_t4"),],
         colors = palette(50),
@@ -479,10 +480,12 @@ server <- function(input, output, session) {
           title = "purity",
           x = -0.06,
           y = 0.5,
-          len = 1
+          len = 1,
+          tickvals = c(1, 0.9, 0.75,0.50, 0.10),
+          ticktext = c("A", "B","C","ND","W")
         )
       )
-      
+
       subplot(
         p1,
         p2,
