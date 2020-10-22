@@ -37,13 +37,18 @@ db <- dbConnect(odbc(),
 )
 
 
-tbl <- dbReadTable(con = db, "chemical_ids")
+# tbl <- dbReadTable(con = db, "chemical_ids")
+# get postgres view named mvw_cb_dropdown.
+tbl <- dbReadTable(con = db, "mvw_cb_dropdown")
+
 print (db)
 choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
                                          tbl[c("gsid")]$gsid,
                                          tbl[c("chemical_name")]$chemical_name, 
                                          tbl[c("casrn")]$casrn,
                                          tbl[c("id")]$id,
+                                         tbl[c("purity_t0")]$purity_t0,
+                                         tbl[c("purity_t4")]$purity_t4,
                                          sep = " || "
 )
 )
@@ -285,9 +290,17 @@ server <- function(input, output, session) {
     # this 2 lines: split the tox21Idinput String by ||, then get the last
     #  list element (id) as base_id. It is the input of query 
     Split = strsplit(input$tox21IdInput, "[|| ]")
-    base_id = Split[[1]][length(Split[[1]])]
+    ## the input string is splited into pieces, split by [||]. The 14th element is base_id.
+    ## I used to get the last element, but we added purity string as end. 
+    #     base_id = Split[[1]][length(Split[[1]])]
+    
+    base_id = Split[[1]][18]
     topNumber = input$topNumberInput
     corrType = input$corrTypeInput
+    # print(input$tox21IdInput)
+    # print(Split)
+    # print(base_id)
+    
     output$contents <- renderDT({
         
         tryCatch(
@@ -330,22 +343,28 @@ server <- function(input, output, session) {
               
                 ### This part is for swap element if base_id == corr_chemical_id.
                 ##  then swap between corr and base.
+                ## as long as we have new data input, we should consider swap columns.
                 for(i in 1:dim(df_result)[1]) {
                     if (df_result[i, 'corr_chemical_id'] == base_id)
                     {
                         df_result[i, c("base_chemical_id", "corr_chemical_id",
                                   "base_tox21_id", "corr_tox21_id",
                                   "base_chemicalname", "corr_chemicalname",
-                                  "base_casrn", "corr_casrn"
+                                  "base_casrn", "corr_casrn",
+                                  "base_purity_t0","corr_purity_t0",
+                                  "base_purity_t4","corr_purity_t4"
                         )] <-
                             df_result[i, c("corr_chemical_id", "base_chemical_id",
                                       "corr_tox21_id", "base_tox21_id",
                                       "corr_chemicalname", "base_chemicalname",
-                                      "corr_casrn", "base_casrn"
+                                      "corr_casrn", "base_casrn",
+                                      "corr_purity_t0","base_purity_t0",
+                                      "corr_purity_t4","base_purity_t4"
                             )]
                     }
                 }
-
+                # z2 <<- df_result
+                
                 df_result <- df_result %>% 
                   rename(
                     chemical_id = corr_chemical_id,
@@ -362,7 +381,8 @@ server <- function(input, output, session) {
                          wauc_correlation, ac50_correlation,
                          pod_correlation,acb_correlation, 
                          acc_correlation, tanimoto, 
-                         base_purity_t0, base_purity_t4, corr_purity_t0, corr_purity_t4) %>%
+                         # base_purity_t0, base_purity_t4,
+                         corr_purity_t0, corr_purity_t4) %>%
         
                     ## save data 3 digits limit after decimals.
                   mutate_if(is.numeric, round, digits = 3) 
@@ -389,39 +409,30 @@ server <- function(input, output, session) {
       # m1 <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
       #                  "acb_log_value", "acc_log_value", "tanimoto"),]
       purityList = vector(mode="list", length=15)
-      names(purityList) = c('ND', 'A', 'M', 'D', 'Fns', 'F', 'Z', 'Ac'
-                     , 'Fc', 'B', 'C', 'I', 'Cc', 'Bc', 'W')
-      purityList[['A']] <- 1
-      purityList[['Ac']] <- 1
-      purityList[['B']] <- 0.9
-      purityList[['Bc']] <- 0.9
-      purityList[['C']] <- 0.75
-      purityList[['Cc']] <- 0.75
-      purityList[['D']] <- 0.5
-      purityList[['ND']] <- 0.1
-      purityList[['M']] <- 0.1
-      purityList[['Fns']] <- 0
-      purityList[['F']] <- 0.1
-      purityList[['Z']] <- 0.1
-      purityList[['Fc']] <- 0.1
-      purityList[['I']] <- 0.1
-      purityList[['W']] <- 0.1
+      gradeList = c('ND', 'I', 'M', 'W', 'D', 'Z', 'Bc', 'Cc'
+                    ,'Fc', 'F', 'Fns', 'Ac', 'C', 'B', 'A')
+      names(purityList) = gradeList
 
-      # purityList[['A']] <- 100
-      # purityList[['Ac']] <- 100
-      # purityList[['B']] <- 90
-      # purityList[['Bc']] <- 90
-      # purityList[['C']] <- 75
-      # purityList[['Cc']] <- 75
-      # purityList[['D']] <- 50
-      # purityList[['ND']] <- 10
-      # purityList[['M']] <- 10
-      # purityList[['Fns']] <- 0
-      # purityList[['F']] <- 10
-      # purityList[['Z']] <- 10
-      # purityList[['Fc']] <- 10
-      # purityList[['I']] <- 10
-      # purityList[['W']] <- 10
+      # green color
+      purityList[['A']] <- 15
+      purityList[['B']] <- 14
+      purityList[['C']] <- 13
+      # red color 
+      purityList[['Ac']] <- 12
+      purityList[['Fns']] <- 11
+      purityList[['F']] <- 10
+      purityList[['Fc']] <- 9
+      purityList[['Cc']] <- 8
+      purityList[['Bc']] <- 7
+      # orange color
+      purityList[['Z']] <- 6
+      purityList[['D']] <- 5
+      purityList[['W']] <- 4
+      # blue color
+      purityList[['M']] <- 3
+      purityList[['I']] <- 2
+      # grey color
+      purityList[['ND']] <- 1
       
       m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
                                pod_correlation, acb_correlation, acc_correlation, tanimoto))
@@ -430,7 +441,10 @@ server <- function(input, output, session) {
         y = c("tanimoto"),
         z = as.matrix(t(m1["tanimoto",])),
         type = "heatmap",
-        # height = "100px",
+        xgap = 1, 
+        ygap = 1,
+        zmin = 0,
+        zmax = 1,
         colorbar = list(
           title = "tanimoto",
           x = -0.18,
@@ -445,6 +459,10 @@ server <- function(input, output, session) {
 
         z =  m1[c("wauc_correlation", "ac50_correlation", "pod_correlation",
                  "acb_correlation", "acc_correlation"),],
+        xgap = 1, 
+        ygap = 1, 
+        zmin = -1,
+        zmax = 1,
         type = "heatmap",
         colorbar=list(
           title = "correlation",
@@ -453,8 +471,10 @@ server <- function(input, output, session) {
           len = 1
         )
       )
-      m2 <- t(v$data %>%  select(chemicalname, base_purity_t0, 
-                                base_purity_t4, corr_purity_t0, corr_purity_t4))  
+      m2 <- t(v$data %>%  select(chemicalname, 
+                                #  base_purity_t0, 
+                                # base_purity_t4, 
+                                corr_purity_t0, corr_purity_t4))  
       
       purityCheck = input$purityCheckInput
       for (val in purityCheck) {
@@ -462,27 +482,38 @@ server <- function(input, output, session) {
       }
       # purityList <<- purityList
       # m2 <<- m2
-      # palette <- colorRampPalette(c("darkblue", "blue", "lightblue1",
-      #                               "green","yellow", "red", "darkred"))
-      # set.seed(9876) 
-      # hmdata <- matrix(data = sample(x = 1:10^6, size = 100*100), nrow = 100, ncol = 100)
-      # p3 <- plot_ly(z = hmdata, colors = palette(50), type = "heatmap")
       
-      p3 <- plot_ly(
+      colorScale <- data.frame(z=c(0,1/15,1/15,3/15,3/15,6/15,6/15,12/15,12/15,1),
+                               col=c("grey","grey",
+                                     "blue","blue",
+                                     "orange","orange",
+                                     "red","red",
+                                     "green","green"
+                               ))
+      
+      colorScale$col <- as.character(colorScale$col)
+      p3 <-plot_ly(
         x = m2["chemicalname",],
-        y = c("base_t0", "base_t4", "corr_t0",
-              "corr_t4"),
-        z =  m2[c("base_purity_t0", "base_purity_t4", "corr_purity_t0",
-                  "corr_purity_t4"),],
-        colors = palette(50),
+        y = c(
+          "purity_t0",
+          "purity_t4"),
+        z =  m2[c(
+          "corr_purity_t0",
+          "corr_purity_t4"),],
+        xgap = 1, 
+        ygap = 1, 
         type = "heatmap",
+        colorscale = colorScale,
+        ## + - 0.5 for scale range fit into words.
+        zmin = 1 - 0.5,
+        zmax = 15 + 0.5,
         colorbar = list(
           title = "purity",
           x = -0.06,
           y = 0.5,
           len = 1,
-          tickvals = c(1, 0.9, 0.75,0.50, 0.10),
-          ticktext = c("A", "B","C","ND","W")
+          tickvals=c(1:15), 
+          ticktext = gradeList
         )
       )
 
