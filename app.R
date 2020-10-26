@@ -387,9 +387,6 @@ server <- function(input, output, session) {
                     ## save data 3 digits limit after decimals.
                   mutate_if(is.numeric, round, digits = 3) 
                     ## rename column names
-
-                ## TANIMOTO ave colums.
-                # df_result$mean_pod_tanimoto <- rowMeans(df_result[c('pod_log_value','tanimoto')], na.rm=FALSE )
             }
             )
             # )
@@ -398,7 +395,13 @@ server <- function(input, output, session) {
                 stop(safeError(e))
             }
         v$data <- df_result
-        # z3 <<- df_result
+        # rename colume names 
+        df_result <- df_result %>% 
+          rename(
+            "Chemical ID" = chemical_id,
+            "Tox21 ID" = tox21_id,
+            "Chemical Name" = chemicalname, 
+          )
         # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
         return(df_result)
     }
