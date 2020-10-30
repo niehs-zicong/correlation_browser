@@ -412,30 +412,55 @@ server <- function(input, output, session) {
       # m1 <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
       #                  "acb_log_value", "acc_log_value", "tanimoto"),]
       purityList = vector(mode="list", length=15)
-      gradeList = c('ND', 'I', 'M', 'W', 'D', 'Z', 'Bc', 'Cc'
-                    ,'Fc', 'F', 'Fns', 'Ac', 'C', 'B', 'A')
+      gradeList = c('ND', 'M', 'I','Z','D',
+                    'W', 'Fns','Fc', 'F',  
+                    'Cc', 'C', 'Bc','B','Ac', 'A')
+      # gradeList = c('ND', 'I', 'M', 'W', 'D', 'Z', 'Bc', 'Cc'
+      #               ,'Fc', 'F', 'Fns', 'Ac', 'C', 'B', 'A')
       names(purityList) = gradeList
-
-      # green color
+# 
+#       # green color
+#       purityList[['A']] <- 15
+#       purityList[['B']] <- 14
+#       purityList[['C']] <- 13
+#       # red color 
+#       purityList[['Ac']] <- 12
+#       purityList[['Fns']] <- 11
+#       purityList[['F']] <- 10
+#       purityList[['Fc']] <- 9
+#       purityList[['Cc']] <- 8
+#       purityList[['Bc']] <- 7
+#       # orange color
+#       purityList[['Z']] <- 6
+#       purityList[['D']] <- 5
+#       purityList[['W']] <- 4
+#       # blue color
+#       purityList[['M']] <- 3
+#       purityList[['I']] <- 2
+#       # grey color
+#       purityList[['ND']] <- 1
+      
       purityList[['A']] <- 15
-      purityList[['B']] <- 14
-      purityList[['C']] <- 13
+      purityList[['Ac']] <- 14
+      purityList[['B']] <- 13
+      purityList[['Bc']] <- 12
+      purityList[['C']] <- 11
+      purityList[['Cc']] <- 10
+      
       # red color 
-      purityList[['Ac']] <- 12
-      purityList[['Fns']] <- 11
-      purityList[['F']] <- 10
-      purityList[['Fc']] <- 9
-      purityList[['Cc']] <- 8
-      purityList[['Bc']] <- 7
+      purityList[['F']] <- 9
+      purityList[['Fns']] <- 8
+      purityList[['Fc']] <- 7
+      purityList[['W']] <- 6
       # orange color
-      purityList[['Z']] <- 6
       purityList[['D']] <- 5
-      purityList[['W']] <- 4
+      purityList[['Z']] <- 4
       # blue color
-      purityList[['M']] <- 3
-      purityList[['I']] <- 2
+      purityList[['I']] <- 3
+      purityList[['M']] <- 2
       # grey color
-      purityList[['ND']] <- 1
+      purityList[['ND']] <- 1    
+      
       
       m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
                                pod_correlation, acb_correlation, acc_correlation, tanimoto))
@@ -475,19 +500,16 @@ server <- function(input, output, session) {
         )
       )
       m2 <- t(v$data %>%  select(chemicalname, 
-                                #  base_purity_t0, 
-                                # base_purity_t4, 
                                 corr_purity_t0, corr_purity_t4))  
       
       purityCheck = input$purityCheckInput
       for (val in purityCheck) {
         m2[m2 == val] <- purityList[[val]]
       }
-      # purityList <<- purityList
-      # m2 <<- m2
       
-      colorScale <- data.frame(z=c(0,1/15,1/15,3/15,3/15,6/15,6/15,12/15,12/15,1),
-                               col=c("grey","grey",
+      ## there are 15 elements in colorScale. A, Ac, etc. 
+      colorScale <- data.frame(z = c(0,1/15,1/15,3/15,3/15,5/15,5/15,9/15,9/15,1),
+                               col = c("grey","grey",
                                      "blue","blue",
                                      "orange","orange",
                                      "red","red",
@@ -495,7 +517,7 @@ server <- function(input, output, session) {
                                ))
       
       colorScale$col <- as.character(colorScale$col)
-      p3 <-plot_ly(
+      p3 <- plot_ly(
         x = m2["chemicalname",],
         y = c(
           "purity_t0",
@@ -515,7 +537,7 @@ server <- function(input, output, session) {
           x = -0.06,
           y = 0.5,
           len = 1,
-          tickvals=c(1:15), 
+          tickvals = c(1:15), 
           ticktext = gradeList
         )
       )
