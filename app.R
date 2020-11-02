@@ -308,12 +308,13 @@ server <- function(input, output, session) {
                 ## switch case option, expecially for tanimoto case, tanimoto does not require N value.
                 ## https://www.tutorialgateway.org/r-switch-statement/
                 ## https://www.guru99.com/r-if-else-elif-statement.html
+              ## originall used , now we use mvw_tox21_log_pearson
               withProgress(message = "Querying data",value = 0.5, 
                            
                 if (corrType == "tanimoto" ) {
-
+                    
                     corrNValueType = corrType
-                    psqlcmd <- paste('select * from vw_tox21_log_pearson
+                    psqlcmd <- paste('select * from mvw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and ', corrType,' is not null
                             order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
@@ -326,7 +327,7 @@ server <- function(input, output, session) {
 
                     corrType_2 = paste(corrType, '_log_value',sep = "")
                     corrNValueType = paste(corrType, '_n',sep = "")
-                    psqlcmd <- paste('select * from vw_tox21_log_pearson
+                    psqlcmd <- paste('select * from mvw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and (', corrNValueType,' >= ?)
                             and ', corrType_2,' is not null
