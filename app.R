@@ -35,23 +35,24 @@ db <- dbConnect(odbc(),
                       Port   = dw$port,
                       Database = dw$database
 )
+contoxcast <- dbConnect(RSQLite::SQLite(),
+                        "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/toxcastData.db")
 
+contox21 <- dbConnect(RSQLite::SQLite(),
+                      "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/tox21Data.db")
+# 
 
 # tbl <- dbReadTable(con = db, "chemical_ids")
 # get postgres view named mvw_cb_dropdown.
-tbl <- dbReadTable(con = db, "mvw_cb_dropdown")
-
-print (db)
-choicesListTox21Id <- as.character(paste(tbl[c("tox21_id")]$tox21_id,
-                                         tbl[c("gsid")]$gsid,
-                                         tbl[c("chemical_name")]$chemical_name, 
-                                         tbl[c("casrn")]$casrn,
-                                         tbl[c("id")]$id,
-                                         tbl[c("purity_t0")]$purity_t0,
-                                         tbl[c("purity_t4")]$purity_t4,
-                                         sep = " || "
-)
-)
+mvw_cb_dropdown <- dbReadTable(con = db, "mvw_cb_dropdown")
+mvw_cb_dropdown$choicesListTox21Id <- paste (mvw_cb_dropdown$tox21_id,
+                                             mvw_cb_dropdown$gsid,
+                                             mvw_cb_dropdown$chemical_name,
+                                             mvw_cb_dropdown$casrn,
+                                             mvw_cb_dropdown$id,
+                                             mvw_cb_dropdown$purity_t0,
+                                             mvw_cb_dropdown$purity_t4,
+                                             sep = " || ")
 #initialize it with empty vectors:
 # v$data <- data.frame()
 
@@ -72,8 +73,8 @@ ui <- fluidPage(
     # App title ----
     titlePanel("Tox21 Correlation Browser"),
     # # Sidebar layout with input and output definitions ----
-      tabsetPanel(
-        tabPanel("About", 
+      tabsetPanel(id = "inTabset",
+        tabPanel(title = "About", value = "panel1", 
                  br(),
                  
                  HTML("<strong>Usage:</strong> Given a chemical from the Tox21 library, 
@@ -118,13 +119,20 @@ ui <- fluidPage(
                  HTML("The browser is open source and code is available at:
                         <a>https://gitlab.niehs.nih.gov/bsb/correlation_browser <a/>")
                  ),
-        tabPanel("Main Page", 
+
+                
+        tabPanel( title = "Main Page", value = "panel2", 
                  fluidPage(
                    column(6,
                           h3("Configure results to retrieve"),
+                          # selectizeInput("tox21IdInput",
+                          #                label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASRN || id || base_purity_t0 || base_purity_t4", 
+                          #                choices =  c('', choicesListTox21Id), 
+                          #                selected = NULL, 
+                          #                width = "60%"),
                           selectizeInput("tox21IdInput",
-                                         label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASN || id || base_purity_t0 || base_purity_t4", 
-                                         choices =  c('', choicesListTox21Id), 
+                                         label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASRN || id || base_purity_t0 || base_purity_t4", 
+                                         choices =  c('', mvw_cb_dropdown$choicesListTox21Id), 
                                          selected = NULL, 
                                          width = "60%"),
                           bsTooltip("tox21IdInput", "select the tox21 chemical or type in the chemical key word",
@@ -163,6 +171,23 @@ ui <- fluidPage(
                                                           , 'Fc', 'I', 'W'),
                                              selected = c('A', 'Ac', 'B' , 'Bc', 'C', 'Cc', 'D')
                           ),
+                          
+                          
+                          # h3("Select chemical"),
+                          selectizeInput("valueTypeInput",
+                                         label = "value type",
+                                         choices =  c('', 'tox21_pod_signed', 'tox21_cc2_active_signed', 'tox21_wauc_original_log+1'),
+                                         selected = NULL,
+                                         width = "20%"),
+                          selectizeInput("numberValueInput",
+                                         label = "Number of row",
+                                         choices =  c('', 10, 25, 50, 100),
+                                         selected = 10,
+                                         width = "20%"),
+                          
+                          actionButton("startButton2", label =  "Start", width = "20%",
+                                       style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
+                          
                           
                    ), 
                    fluidRow(
@@ -207,11 +232,18 @@ ui <- fluidPage(
                      DTOutput('contents'),
                      br(),
                      plotlyOutput('plot',width = "250%", height = "550px")
-                     # plotlyOutput('plot',width = "170%", height = "600px")
-                     
                    ),
                  ),
-                 )
+                 ),
+                tabPanel(title = "Underlying data value  biological fingerprints", value = "panel3", 
+                         mainPanel(
+                         DTOutput('contents2'),
+                         br(),
+                         
+                         DTOutput('contents3'),
+                         
+                         ),                         
+                )
       ),
  
 )
@@ -289,17 +321,15 @@ server <- function(input, output, session) {
     nValue = input$nValueInput
     # this 2 lines: split the tox21Idinput String by ||, then get the last
     #  list element (id) as base_id. It is the input of query 
-    Split = strsplit(input$tox21IdInput, "[|| ]")
-    ## the input string is splited into pieces, split by [||]. The 14th element is base_id.
-    ## I used to get the last element, but we added purity string as end. 
-    #     base_id = Split[[1]][length(Split[[1]])]
-    
-    base_id = Split[[1]][18]
+    #use match function to search the base_id. 
+    # the input$tox21IdInput is user selection, should be equal to the mvw_cb_dropdown table $choicesListTox21Id element. 
+    #  which return row number column name is "id"
+    base_id = mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"id"]
+    # print ("input$tox21IdInput")
+    # print (input$tox21IdInput)
+    # print(base_id)
     topNumber = input$topNumberInput
     corrType = input$corrTypeInput
-    # print(input$tox21IdInput)
-    # print(Split)
-    # print(base_id)
     
     output$contents <- renderDT({
         
@@ -364,50 +394,42 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
-                # z2 <<- df_result
-                
+                z2 <<- df_result
+                base_tox21_id <<- df_result[1, "base_tox21_id"]
+                corr_tox21_id <<- df_result[1:100, "corr_tox21_id"]
                 df_result <- df_result %>% 
-                  rename(
-                    chemical_id = corr_chemical_id,
-                    tox21_id = corr_tox21_id,
-                    chemicalname = corr_chemicalname, 
-                    casrn = corr_casrn,
-                    wauc_correlation = wauc_log_value,
-                    ac50_correlation = ac50_log_value,
-                    pod_correlation = pod_log_value,
-                    acb_correlation = acb_log_value,
-                    acc_correlation = acc_log_value,     
-                  )  %>% 
-                  select(chemicalname, chemical_id, tox21_id, 
-                         wauc_correlation, ac50_correlation,
-                         pod_correlation,acb_correlation, 
-                         acc_correlation, tanimoto, 
-                         # base_purity_t0, base_purity_t4,
+                  select(corr_chemicalname, corr_chemical_id, corr_tox21_id, corr_casrn, 
+                         wauc_log_value, ac50_log_value,
+                         pod_log_value,acb_log_value, 
+                         acc_log_value, tanimoto, 
                          corr_purity_t0, corr_purity_t4) %>%
-        
                     ## save data 3 digits limit after decimals.
                   mutate_if(is.numeric, round, digits = 3) 
                     ## rename column names
             }
             )
+                 z_contents1 <<- df_result
+      
             # )
             error = function(e) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
             }
         v$data <- df_result
-        # rename colume names 
-        df_result <- df_result %>% 
-          rename(
-            "Chemical ID" = chemical_id,
-            "Tox21 ID" = tox21_id,
-            "Chemical Name" = chemicalname, 
-          )
+        # rename colume names based on select columns
+        colnames(df_result) = c("chemicalname", "chemical_id", "tox21_id", "casrn", 
+                                "wauc_correlation", "ac50_correlation", "pod_correlation",
+                                "acb_correlation", "acc_correlation", "tanimoto",
+                                "corr_purity_t0", "corr_purity_t4")
+
         # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
         return(df_result)
     }
     )
 
+    
+
+    
     output$plot <- renderPlotly({
     #
       # m1 <- t(v$data)[c("corr_chemicalname","wauc_log_value", "ac50_log_value", "pod_log_value",
@@ -416,31 +438,7 @@ server <- function(input, output, session) {
       gradeList = c('ND', 'M', 'I','Z','D',
                     'W', 'Fns','Fc', 'F',  
                     'Cc', 'C', 'Bc','B','Ac', 'A')
-      # gradeList = c('ND', 'I', 'M', 'W', 'D', 'Z', 'Bc', 'Cc'
-      #               ,'Fc', 'F', 'Fns', 'Ac', 'C', 'B', 'A')
       names(purityList) = gradeList
-# 
-#       # green color
-#       purityList[['A']] <- 15
-#       purityList[['B']] <- 14
-#       purityList[['C']] <- 13
-#       # red color 
-#       purityList[['Ac']] <- 12
-#       purityList[['Fns']] <- 11
-#       purityList[['F']] <- 10
-#       purityList[['Fc']] <- 9
-#       purityList[['Cc']] <- 8
-#       purityList[['Bc']] <- 7
-#       # orange color
-#       purityList[['Z']] <- 6
-#       purityList[['D']] <- 5
-#       purityList[['W']] <- 4
-#       # blue color
-#       purityList[['M']] <- 3
-#       purityList[['I']] <- 2
-#       # grey color
-#       purityList[['ND']] <- 1
-      
       purityList[['A']] <- 15
       purityList[['Ac']] <- 14
       purityList[['B']] <- 13
@@ -463,8 +461,16 @@ server <- function(input, output, session) {
       purityList[['ND']] <- 1    
       
       
-      m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
-                               pod_correlation, acb_correlation, acc_correlation, tanimoto))
+      # m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
+      #                          pod_correlation, acb_correlation, acc_correlation, tanimoto))
+      m1 <- t(v$data %>%  select(corr_chemicalname, wauc_log_value, ac50_log_value,
+                                 pod_log_value, acb_log_value, acc_log_value, tanimoto))  
+      # rename rows name
+      rownames(m1) <- c("chemicalname", "wauc_correlation", "ac50_correlation", 
+                        "pod_correlation", "acb_correlation", "acc_correlation", "tanimoto")
+      # m1 <<- m1
+
+
       p1 <- plot_ly(
         x = m1["chemicalname",],
         y = c("tanimoto"),
@@ -500,9 +506,10 @@ server <- function(input, output, session) {
           len = 1
         )
       )
-      m2 <- t(v$data %>%  select(chemicalname, 
+      m2 <- t(v$data %>%  select(corr_chemicalname, 
                                 corr_purity_t0, corr_purity_t4))  
-      
+      # rename signle row in Matrix
+      rownames(m2) <- c("chemicalname", "corr_purity_t0", "corr_purity_t4")    
       purityCheck = input$purityCheckInput
       for (val in purityCheck) {
         m2[m2 == val] <- purityList[[val]]
@@ -554,7 +561,85 @@ server <- function(input, output, session) {
     })
 
     })
-
+    
+    observeEvent(input$startButton2,
+     {
+     updateTabsetPanel(session, "inTabset",
+                       selected = "panel3"
+     ) 
+       
+     output$contents2 <- renderDT(
+          {
+      tryCatch(
+        {
+          # base_chemical_id = input$underlying_chemical 
+          # base_chemical_id = base_tox21_id
+          value_type = input$valueTypeInput
+          numberValue = input$numberValueInput
+          psqlcmd <- paste("SELECT * 
+                  FROM tbl 
+                  WHERE value IS NOT 'NA'
+                  AND [Tox21.ID] = ?
+                  AND [value_type] = ?
+                  ORDER BY [value] DESC
+                  LIMIT ?
+                  ;")
+          top_corr <- dbSendQuery(contox21, psqlcmd)
+          dbBind(top_corr, list(base_tox21_id, value_type, numberValue))
+          df_result <- dbFetch(top_corr)
+          z_contents1 <<- df_result
+          df_result = t(df_result[, c("recording")])
+          rownames(df_result) <- base_tox21_id
+          
+          ## TODO convert one long row into multiple rows, each row has 10 elements.
+          df_result <- matrix(df_result, ncol = 10, byrow = TRUE)
+          
+          ## rename column names
+        }
+      )
+      # )
+      error = function(e) {
+        # return a safeError if a parsing error occurs
+        stop(safeError(e))
+      }
+      return(df_result)
+        }
+        )
+     output$contents3 <- renderDT({
+       tryCatch(
+         {
+           # base_chemical_id = input$underlying_chemical 
+           # base_chemical_id = base_tox21_id
+      
+           value_type = input$valueTypeInput
+           numberValue = input$numberValueInput
+           psqlcmd <- paste("SELECT *
+                  FROM tbl
+                  WHERE value IS NOT 'NA'
+                  AND [Tox21.ID] = ?
+                  AND [value_type] = ?
+                  ORDER BY [value] DESC
+                  LIMIT ?
+                  ;")
+           top_corr <- dbSendQuery(contox21, psqlcmd)
+           ## multiple query needed, corr_tox21_id should be from 1: end. 
+           dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
+           df_result <- dbFetch(top_corr)
+           z_contents2 <<- df_result
+           
+           ## rename column names
+         }
+       )
+       # )
+       error = function(e) {
+         # return a safeError if a parsing error occurs
+         stop(safeError(e))
+       }
+       return(df_result)
+     }
+     )
+        } 
+        )
     observeEvent(input$exportOptionButton, {
       output$radioInputUI <- renderUI({
         if (is.null(input$exportOptionButton))
