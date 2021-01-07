@@ -125,11 +125,6 @@ ui <- fluidPage(
                  fluidPage(
                    column(6,
                           h3("Configure results to retrieve"),
-                          # selectizeInput("tox21IdInput",
-                          #                label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASRN || id || base_purity_t0 || base_purity_t4", 
-                          #                choices =  c('', choicesListTox21Id), 
-                          #                selected = NULL, 
-                          #                width = "60%"),
                           selectizeInput("tox21IdInput",
                                          label = "Tox21.ID || Chemical.ID.GSID || Chemical.Name || CASRN || id || base_purity_t0 || base_purity_t4", 
                                          choices =  c('', mvw_cb_dropdown$choicesListTox21Id), 
@@ -408,7 +403,7 @@ server <- function(input, output, session) {
                     ## rename column names
             }
             )
-                 z_contents1 <<- df_result
+                 # z_contents <<- df_result
       
             # )
             error = function(e) {
@@ -423,6 +418,8 @@ server <- function(input, output, session) {
                                 "corr_purity_t0", "corr_purity_t4")
 
         # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
+
+        z_contents3 <<- df_result %>%  select(chemicalname, tox21_id, corrType)
         return(df_result)
     }
     )
@@ -589,10 +586,11 @@ server <- function(input, output, session) {
           df_result <- dbFetch(top_corr)
           z_contents1 <<- df_result
           df_result = t(df_result[, c("recording")])
-          rownames(df_result) <- base_tox21_id
+          # rownames(first_row) <- z_contents2[1, "Tox21.ID"]
           
           ## TODO convert one long row into multiple rows, each row has 10 elements.
-          df_result <- matrix(df_result, ncol = 10, byrow = TRUE)
+          # df_result <- matrix(df_result, ncol = 10, byrow = TRUE)
+          rownames(df_result) <- base_tox21_id
           
           ## rename column names
         }
@@ -613,7 +611,12 @@ server <- function(input, output, session) {
       
            value_type = input$valueTypeInput
            numberValue = input$numberValueInput
-           psqlcmd <- paste("SELECT *
+           c = c()
+           for (val in 1:nrow(z_contents3))
+           {
+             # print(z_contents3[val, c("tox21_id")])
+             tox21_id = z_contents3[val, c("tox21_id")]
+             psqlcmd <- paste("SELECT *
                   FROM tbl
                   WHERE value IS NOT 'NA'
                   AND [Tox21.ID] = ?
@@ -621,12 +624,18 @@ server <- function(input, output, session) {
                   ORDER BY [value] DESC
                   LIMIT ?
                   ;")
-           top_corr <- dbSendQuery(contox21, psqlcmd)
-           ## multiple query needed, corr_tox21_id should be from 1: end. 
-           dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
-           df_result <- dbFetch(top_corr)
-           z_contents2 <<- df_result
+             top_corr <- dbSendQuery(contox21, psqlcmd)
+             ## multiple query needed, corr_tox21_id should be from 1: end. 
+             # dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
+             dbBind(top_corr, list(tox21_id, value_type, numberValue))
+             df_result <- dbFetch(top_corr)
+             b <- df_result[, c("recording")]
+             c = cbind(c,b)
+           }
+           d = t(c)
+           df_result = cbind(z_contents3,d)
            
+           z_contents4 <<- df_result
            ## rename column names
          }
        )
