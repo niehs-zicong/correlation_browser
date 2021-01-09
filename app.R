@@ -16,6 +16,8 @@ library(writexl)
 library(shinyWidgets)
 library(plotly)
 library(RColorBrewer)
+library(janitor)
+library(textshape)
 
 
 
@@ -134,7 +136,9 @@ ui <- fluidPage(
                                     "right"),
                           selectizeInput("corrTypeInput",
                                          label = "correlation element",
-                                         choices =  c('', 'pod', 'wauc', 'ac50', 'acb', 'acc', 'tanimoto'),
+                                         choices =  c('', 'pod' = 'pod_log_value', 'wauc' = 'wauc_log_value', 'ac50' = 'ac50_log_value',
+                                                      'acb' = 'acb_log_value', 'acc' = 'acc_log_value', 'tanimoto'),
+                              
                                          selected = NULL,
                                          width = "40%"),
                           bsTooltip("corrTypeInput", "select the one of sortable elements",
@@ -151,7 +155,7 @@ ui <- fluidPage(
                           selectizeInput("topNumberInput",
                                          label = "Number of row",
                                          choices =  c('', 10, 25, 50, 100, 500, 1000),
-                                         selected = 100,
+                                         selected = 10,
                                          width = "40%"),
 
                           bsTooltip("topNumberInput", "Select number of rows you want to collect",
@@ -171,7 +175,7 @@ ui <- fluidPage(
                           # h3("Select chemical"),
                           selectizeInput("valueTypeInput",
                                          label = "value type",
-                                         choices =  c('', 'tox21_pod_signed', 'tox21_cc2_active_signed', 'tox21_wauc_original_log+1'),
+                                         choices =  c('','pod' = 'tox21_pod_signed', 'cc2' = 'tox21_cc2_active_signed', 'wauc' = 'tox21_wauc_original_log+1'),
                                          selected = NULL,
                                          width = "20%"),
                           selectizeInput("numberValueInput",
@@ -235,7 +239,7 @@ ui <- fluidPage(
                          DTOutput('contents2'),
                          br(),
                          
-                         DTOutput('contents3'),
+                         # DTOutput('contents3'),
                          
                          ),                         
                 )
@@ -255,6 +259,10 @@ server <- function(input, output, session) {
   ## for the selectRowsCase, chech 
   ## https://stackoverflow.com/questions/52931732/download-selected-rows-in-dt
   ## basically (tableName)_rows_selected
+  
+  
+  
+   # print (input$corrTypeInput)
     datasetInput <- reactive({
       switch(input$exportOptionButton, 
              'thresholdCase' = filter(v$data, !!as.symbol(input$corrTypeInput) >= input$corrThresholdInput),
@@ -319,12 +327,16 @@ server <- function(input, output, session) {
     #use match function to search the base_id. 
     # the input$tox21IdInput is user selection, should be equal to the mvw_cb_dropdown table $choicesListTox21Id element. 
     #  which return row number column name is "id"
-    base_id = mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"id"]
+    base_id <<- mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"id"]
+    base_chemical_name <<- mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"chemical_name"]
+    base_tox21_id <<- mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"tox21_id"]
+    
     # print ("input$tox21IdInput")
     # print (input$tox21IdInput)
     # print(base_id)
     topNumber = input$topNumberInput
     corrType = input$corrTypeInput
+    # test1 <<- input$corrTypeInput
     
     output$contents <- renderDT({
         
@@ -349,15 +361,17 @@ server <- function(input, output, session) {
                     df_result <- dbFetch(top_corr)
                     dbClearResult(top_corr)
                 } else {
-
-                    corrType_2 = paste(corrType, '_log_value',sep = "")
-                    corrNValueType = paste(corrType, '_n',sep = "")
+                    # tmp_corrType = corrType
+                    # corrType = paste(tmp_corrType, '_log_value',sep = "")
+                  
+                    corrNValueType = gsub("_log_value", "_n", corrType)
+                    # corrNValueType = paste(tmp_corrType, '_n',sep = "")
                     psqlcmd <- paste('select * from mvw_tox21_log_pearson
                             where (base_chemical_id = ? or corr_chemical_id = ?) 
                             and (', corrNValueType,' >= ?)
-                            and ', corrType_2,' is not null
+                            and ', corrType,' is not null
                             and tanimoto is not null
-                            order by ', corrType_2,' desc, base_chemical_id asc, corr_chemical_id 
+                            order by ', corrType,' desc, base_chemical_id asc, corr_chemical_id 
                             asc limit (?)')
                     top_corr <- dbSendQuery(db, psqlcmd)
                     dbBind(top_corr, list(base_id, base_id , nValue,  topNumber))
@@ -390,8 +404,8 @@ server <- function(input, output, session) {
                     }
                 }
                 z2 <<- df_result
-                base_tox21_id <<- df_result[1, "base_tox21_id"]
-                corr_tox21_id <<- df_result[1:100, "corr_tox21_id"]
+                # base_tox21_id_2 <<- df_result[1, "base_tox21_id"]
+                # corr_tox21_id <<- df_result[1:100, "corr_tox21_id"]
                 df_result <- df_result %>% 
                   select(corr_chemicalname, corr_chemical_id, corr_tox21_id, corr_casrn, 
                          wauc_log_value, ac50_log_value,
@@ -412,14 +426,17 @@ server <- function(input, output, session) {
             }
         v$data <- df_result
         # rename colume names based on select columns
+
+        # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
+        z3 <<- df_result
+        
+        z_contents3 <<- df_result %>%  select(corr_chemicalname, corr_tox21_id, corrType)
+        z4 <<- df_result
         colnames(df_result) = c("chemicalname", "chemical_id", "tox21_id", "casrn", 
                                 "wauc_correlation", "ac50_correlation", "pod_correlation",
                                 "acb_correlation", "acc_correlation", "tanimoto",
                                 "corr_purity_t0", "corr_purity_t4")
-
-        # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
-
-        z_contents3 <<- df_result %>%  select(chemicalname, tox21_id, corrType)
+        
         return(df_result)
     }
     )
@@ -573,24 +590,40 @@ server <- function(input, output, session) {
           # base_chemical_id = base_tox21_id
           value_type = input$valueTypeInput
           numberValue = input$numberValueInput
-          psqlcmd <- paste("SELECT * 
-                  FROM tbl 
+          psqlcmd <- paste("SELECT *
+                  FROM tbl
                   WHERE value IS NOT 'NA'
                   AND [Tox21.ID] = ?
                   AND [value_type] = ?
                   ORDER BY [value] DESC
                   LIMIT ?
                   ;")
+          # psqlcmd <- paste("SELECT * 
+          #         FROM tbl 
+          #         WHERE [Tox21.ID] = ?
+          #         AND [value_type] = ?
+          #         ORDER BY [value] DESC
+          #         LIMIT ?
+          #         ;")
           top_corr <- dbSendQuery(contox21, psqlcmd)
           dbBind(top_corr, list(base_tox21_id, value_type, numberValue))
           df_result <- dbFetch(top_corr)
           z_contents1 <<- df_result
-          df_result = t(df_result[, c("recording")])
+          df_result = t(df_result[, c("recording","value")])
+          df_result <- df_result %>%
+            row_to_names(row_number = 1)
+          rownames(df_result) <- base_chemical_name
+          x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c( "tox21_id", "correlation")))
+          df_result <- cbind(x,  df_result)
+          z_contents4 <<- df_result
+          # df_result = t(df_result[, c("recording","value")])  %>% 
+          #           row_to_names(row_number = 1)  %>%
+          #           rownames(df_result) = base_chemical_name
+
           # rownames(first_row) <- z_contents2[1, "Tox21.ID"]
           
           ## TODO convert one long row into multiple rows, each row has 10 elements.
           # df_result <- matrix(df_result, ncol = 10, byrow = TRUE)
-          rownames(df_result) <- base_tox21_id
           
           ## rename column names
         }
@@ -603,50 +636,57 @@ server <- function(input, output, session) {
       return(df_result)
         }
         )
-     output$contents3 <- renderDT({
-       tryCatch(
-         {
-           # base_chemical_id = input$underlying_chemical 
-           # base_chemical_id = base_tox21_id
-      
-           value_type = input$valueTypeInput
-           numberValue = input$numberValueInput
-           c = c()
-           for (val in 1:nrow(z_contents3))
-           {
-             # print(z_contents3[val, c("tox21_id")])
-             tox21_id = z_contents3[val, c("tox21_id")]
-             psqlcmd <- paste("SELECT *
-                  FROM tbl
-                  WHERE value IS NOT 'NA'
-                  AND [Tox21.ID] = ?
-                  AND [value_type] = ?
-                  ORDER BY [value] DESC
-                  LIMIT ?
-                  ;")
-             top_corr <- dbSendQuery(contox21, psqlcmd)
-             ## multiple query needed, corr_tox21_id should be from 1: end. 
-             # dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
-             dbBind(top_corr, list(tox21_id, value_type, numberValue))
-             df_result <- dbFetch(top_corr)
-             b <- df_result[, c("recording")]
-             c = cbind(c,b)
-           }
-           d = t(c)
-           df_result = cbind(z_contents3,d)
-           
-           z_contents4 <<- df_result
-           ## rename column names
-         }
-       )
-       # )
-       error = function(e) {
-         # return a safeError if a parsing error occurs
-         stop(safeError(e))
-       }
-       return(df_result)
-     }
-     )
+     # output$contents3 <- renderDT({
+     #   tryCatch(
+     #     {
+     #       # base_chemical_id = input$underlying_chemical 
+     #       # base_chemical_id = base_tox21_id
+     #  
+     #       value_type = input$valueTypeInput
+     #       numberValue = input$numberValueInput
+     #       c = c()
+     #       # for (val in 1:nrow(z_contents3))
+     #       # {
+     #       #   # print(z_contents3[val, c("tox21_id")])
+     #       #   tox21_id = z_contents3[val, c("corr_tox21_id")]
+     #       #   psqlcmd <- paste("SELECT *
+     #       #        FROM tbl
+     #       #        WHERE value IS NOT 'NA'
+     #       #        AND [Tox21.ID] = ?
+     #       #        AND [value_type] = ?
+     #       #        ORDER BY [value] DESC
+     #       #        LIMIT ?
+     #       #        ;")
+     #       #   top_corr <- dbSendQuery(contox21, psqlcmd)
+     #       #   ## multiple query needed, corr_tox21_id should be from 1: end. 
+     #       #   # dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
+     #       #   dbBind(top_corr, list(tox21_id, value_type, numberValue))
+     #       #   df_result <- dbFetch(top_corr)
+     #       #   b <- df_result[, c("recording")]
+     #       #   c = cbind(c,b)
+     #       # }
+     #       # d = t(c)
+     #       # df_result = cbind(z_contents3,d)
+     #       # df_result <- df_result %>%
+     #       #   row_to_names(row_number = 1) %>%
+     #       
+     #       df_result <- column_to_rownames(df_result, 'corr_chemicalname')
+     #       # z_contents5 <<- df_result
+     #       
+     #       # df_result = rbind(z_contents4,z_contents5)
+     #       # df_result <<- z_contents3
+     #       # z_contents4 <<- df_result
+     #       ## rename column names
+     #     }
+     #   )
+     #   # )
+     #   error = function(e) {
+     #     # return a safeError if a parsing error occurs
+     #     stop(safeError(e))
+     #   }
+     #   return(df_result)
+     # }
+     # )
         } 
         )
     observeEvent(input$exportOptionButton, {
