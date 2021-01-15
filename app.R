@@ -18,7 +18,7 @@ library(plotly)
 library(RColorBrewer)
 library(janitor)
 library(textshape)
-
+library(glue)
 
 
 # 
@@ -37,14 +37,14 @@ db <- dbConnect(odbc(),
                       Port   = dw$port,
                       Database = dw$database
 )
-contoxcast <- dbConnect(RSQLite::SQLite(),
-                        "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/toxcastData.db")
-
+# contoxcast <- dbConnect(RSQLite::SQLite(),
+#                         "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/toxcastData.db")
+# 
 contox21 <- dbConnect(RSQLite::SQLite(),
                       "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/tox21Data.db")
 # 
 
-# tbl <- dbReadTable(con = db, "chemical_ids")
+tbl <- dbReadTable(con = db, "chemical_ids")
 # get postgres view named mvw_cb_dropdown.
 mvw_cb_dropdown <- dbReadTable(con = db, "mvw_cb_dropdown")
 mvw_cb_dropdown$choicesListTox21Id <- paste (mvw_cb_dropdown$tox21_id,
@@ -170,19 +170,16 @@ ui <- fluidPage(
                                                           , 'Fc', 'I', 'W'),
                                              selected = c('A', 'Ac', 'B' , 'Bc', 'C', 'Cc', 'D')
                           ),
-                          
-                          
-                          # h3("Select chemical"),
-                          selectizeInput("valueTypeInput",
-                                         label = "value type",
-                                         choices =  c('','pod' = 'tox21_pod_signed', 'cc2' = 'tox21_cc2_active_signed', 'wauc' = 'tox21_wauc_original_log+1'),
-                                         selected = NULL,
-                                         width = "20%"),
+
                           selectizeInput("numberValueInput",
                                          label = "Number of row",
                                          choices =  c('', 10, 25, 50, 100),
                                          selected = 10,
                                          width = "20%"),
+                          # radioButtons("valueFlagInput", label = h3("Include 'NA' value"),
+                          #              choices = list("YES" = TRUE, "NO" = FALSE), 
+                          #              selected = TRUE),
+                          checkboxInput("valueFlagInput", label = "Eliminate 'NA' value", value = FALSE),
                           
                           actionButton("startButton2", label =  "Start", width = "20%",
                                        style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
@@ -239,7 +236,7 @@ ui <- fluidPage(
                          DTOutput('contents2'),
                          br(),
                          
-                         # DTOutput('contents3'),
+                         DTOutput('contents3'),
                          
                          ),                         
                 )
@@ -336,8 +333,9 @@ server <- function(input, output, session) {
     # print(base_id)
     topNumber = input$topNumberInput
     corrType = input$corrTypeInput
-    # test1 <<- input$corrTypeInput
-    
+    # print (input$corrTypeInput)
+
+
     output$contents <- renderDT({
         
         tryCatch(
@@ -588,38 +586,70 @@ server <- function(input, output, session) {
         {
           # base_chemical_id = input$underlying_chemical 
           # base_chemical_id = base_tox21_id
-          value_type = input$valueTypeInput
+          corrType = input$corrTypeInput
           numberValue = input$numberValueInput
-          psqlcmd <- paste("SELECT *
-                  FROM tbl
-                  WHERE value IS NOT 'NA'
-                  AND [Tox21.ID] = ?
-                  AND [value_type] = ?
-                  ORDER BY [value] DESC
-                  LIMIT ?
-                  ;")
-          # psqlcmd <- paste("SELECT * 
-          #         FROM tbl 
-          #         WHERE [Tox21.ID] = ?
-          #         AND [value_type] = ?
-          #         ORDER BY [value] DESC
-          #         LIMIT ?
-          #         ;")
-          top_corr <- dbSendQuery(contox21, psqlcmd)
-          dbBind(top_corr, list(base_tox21_id, value_type, numberValue))
-          df_result <- dbFetch(top_corr)
-          z_contents1 <<- df_result
-          df_result = t(df_result[, c("recording","value")])
-          df_result <- df_result %>%
-            row_to_names(row_number = 1)
-          rownames(df_result) <- base_chemical_name
-          x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id", "corrValue")))
+          valueFlag = input$valueFlagInput
+          underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_activate_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
+                                  "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")        
+          if (valueFlag == TRUE ) {
+            # 
+            # psqlcmd <- paste("SELECT *
+            #       FROM tbl
+            #       WHERE value IS NOT 'NA'
+            #       AND [Tox21.ID] = ?
+            #       AND [value_type] = ?
+            #       ORDER BY [value] DESC
+            #       LIMIT ?
+            #       ;")
+            psqlcmd <- glue_sql( "SELECT * 
+                                  FROM mvw_cb_underlying_values 
+                                  WHERE tox21_id = {x*}
+                                  LIMIT 10;",
+                                  x = base_tox21_id, 
+                                  .con = db)
+          } else {
+            
+            # psqlcmd <- paste("SELECT *
+            #         FROM tbl
+            #         WHERE [Tox21.ID] = ?
+            #         AND [value_type] = ?
+            #         ORDER BY [value] DESC
+            #         LIMIT ?
+            #         ;")
+            psqlcmd <- glue_sql( "SELECT * 
+                                  FROM mvw_cb_underlying_values 
+                                  WHERE tox21_id = {x*}
+                                  LIMIT 10;",
+                                  x = base_tox21_id, 
+                                  .con = db)
+            
+
+          }
+          df_result <<- dbGetQuery(db,psqlcmd)
+          recording_list = df_result["assay",]
+          df_result = t(df_result %>%  
+                                  select(assay, underlyingType)) %>%  
+                                  row_to_names(row_number = 1)  %>% 
+                                  rownames(df_result) = base_chemical_name
+          x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id", "pod_signed")))
+          
           df_result <- cbind(x,  df_result)
-          z_contents4 <<- df_result
-          # df_result = t(df_result[, c("recording","value")])  %>% 
+          # top_corr <- dbSendQuery(contox21, psqlcmd)
+          # dbBind(top_corr, list(base_tox21_id, value_type, numberValue))
+          # df_result <- dbFetch(top_corr)
+          # z_contents1 <<- df_result
+          # recording_list <<- z_contents1[,"recording"]
+          # df_result = t(df_result[, c("recording","value")])
+          # df_result <- df_result %>%
+          #   row_to_names(row_number = 1)
+          # rownames(df_result) <- base_chemical_name
+          # x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id", corrType)))
+          # df_result <- cbind(x,  df_result)
+          # z_contents4 <<- df_result
+          # df_result = t(df_result[, c("recording","value")])  %>%
           #           row_to_names(row_number = 1)  %>%
           #           rownames(df_result) = base_chemical_name
-
+          # 
           # rownames(first_row) <- z_contents2[1, "Tox21.ID"]
           
           ## TODO convert one long row into multiple rows, each row has 10 elements.
@@ -641,42 +671,46 @@ server <- function(input, output, session) {
          {
            # base_chemical_id = input$underlying_chemical
            # base_chemical_id = base_tox21_id
-
-           value_type = input$valueTypeInput
+           # corrType = input$corrTypeInput
            numberValue = input$numberValueInput
-           c = c()
-           for (val in 1:nrow(z_contents3))
-           {
-             # print(z_contents3[val, c("tox21_id")])
-             tox21_id = z_contents3[val, c("corr_tox21_id")]
-             psqlcmd <- paste("SELECT *
-                  FROM tbl
-                  WHERE value IS NOT 'NA'
-                  AND [Tox21.ID] = ?
-                  AND [value_type] = ?
-                  ORDER BY [value] DESC
-                  LIMIT ?
-                  ;")
-             top_corr <- dbSendQuery(contox21, psqlcmd)
-             ## multiple query needed, corr_tox21_id should be from 1: end.
-             # dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
-             dbBind(top_corr, list(tox21_id, value_type, numberValue))
-             df_result <- dbFetch(top_corr)
-             b <- df_result[, c("recording")]
-             c = cbind(c,b)
-           }
-           d = t(c)
-           df_result = cbind(z_contents3,d)
-           df_result <- df_result %>%
-             row_to_names(row_number = 1) %>%
-
-           df_result <- column_to_rownames(df_result, 'corr_chemicalname')
+           # for (val in 1:nrow(z_contents3))
+           # {
+           #   # print(z_contents3[val, c("tox21_id")])
+           #   tox21_id = z_contents3[val, c("corr_tox21_id")]
+           #   psqlcmd <- paste("SELECT *
+           #        FROM tbl
+           #        WHERE value IS NOT 'NA'
+           #        AND [Tox21.ID] = ?
+           #        AND [value_type] = ?
+           #        ORDER BY [value] DESC
+           #        LIMIT ?
+           #        ;")
+           #   top_corr <- dbSendQuery(contox21, psqlcmd)
+           #   ## multiple query needed, corr_tox21_id should be from 1: end.
+           #   # dbBind(top_corr, list(corr_tox21_id[1], value_type, numberValue))
+           #   dbBind(top_corr, list(tox21_id, value_type, numberValue))
+           #   df_result <- dbFetch(top_corr)
+           #   b <- df_result[, c("recording")]
+           #   c = cbind(c,b)
+           # }
+           # d = t(c)
+           # df_result = cbind(z_contents3,d)
+           psqlcmd <- glue_sql( "SELECT * 
+                            FROM mvw_cb_underlying_values 
+                            WHERE tox21_id in ({x*}) 
+                            AND assay in ({y*}) 
+                            ORDER BY tox21_id 
+                            ;",
+                            x = corr_tox21_id, y = recording_list, 
+                            .con = db)
+           a1 <<- dbGetQuery(db,psqlcmd)
+           df_result <- a1
+           
+           # y_chemicalname <<- z_contents3[,'corr_tox21_id']
+           # df_result <- column_to_rownames(df_result, 'corr_chemicalname')
            # z_contents5 <<- df_result
-
-           # df_result = rbind(z_contents4,z_contents5)
-           # df_result <<- z_contents3
+           # df_result = rbind(z_contents4,z_contents5)x
            # z_contents4 <<- df_result
-           ## rename column names
          }
        )
        # )
