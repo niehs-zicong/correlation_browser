@@ -216,6 +216,10 @@ ui <- fluidPage(
                          checkboxInput("valueFlagInput", label = "Include 'NA' value", value = FALSE),
                          br(), 
 
+                         downloadButton("CSVButton2", label = "CSV", width = "60%"),
+                         br(), 
+                         
+                         
                          DTOutput('contents2'),
                          br(),
                          
@@ -254,13 +258,12 @@ server <- function(input, output, session) {
     
     output$CSVButton <- downloadHandler(
 
-      filename = function() {paste('test', ".csv", sep = "")},
+      filename = function() {paste(format(Sys.time(), "%Y-%m-%d_%H:%M_%S"), ".csv", sep = "")},
 
       content = function(file) {
         # sep <- switch(input$filetype, "csv" = ",", "tsv" = "\t")
         # Write to a file specified by the 'file' argument
         sep <- ','
-        # sep <- ''
         write.table(datasetInput(), file, sep = sep,
                     row.names = FALSE)
       }
@@ -269,9 +272,22 @@ server <- function(input, output, session) {
     output$ExcelButton <- downloadHandler(
       ## there is dataframe issue, the xlsx is different from csv
       ## https://community.rstudio.com/t/how-to-export-r-results-to-excel/20926/2
-      filename = function() {paste('test', ".xlsx", sep = "")},
+      filename = function() {paste(format(Sys.time(), "%Y-%m-%d_%H:%M_%S"), ".xlsx", sep = "")},
       # content = function(file) {write_xlsx(mtcars, path = file)}
       content = function(file) {write_xlsx(as.data.frame(datasetInput()), path = file)}
+    )
+    
+    output$CSVButton2 <- downloadHandler(
+      
+      filename = function() {paste(format(Sys.time(), "%Y-%m-%d_%H:%M_%S"), ".csv", sep = "")},
+      
+      content = function(file) {
+        sep <- ','
+        # write.table(datasetInput(), file, sep = sep,
+        #             row.names = FALSE)
+        write.table(datasetInput(), file, sep = sep,
+                    row.names = FALSE)
+      }
     )
     # Add clipboard buttons
     output$clipBtn <- renderUI({
@@ -309,7 +325,7 @@ server <- function(input, output, session) {
     #  which return row number column name is "id"
     base_id <<- mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"id"]
     base_chemical_name <<- mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"chemical_name"]
-    base_tox21_id <<- mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"tox21_id"]
+    base_tox21_id <<-  mvw_cb_dropdown[which(mvw_cb_dropdown$choicesListTox21Id == input$tox21IdInput, arr.ind=TRUE),"tox21_id"]
 
     topNumber = input$topNumberInput
     corrType = input$corrTypeInput
@@ -338,8 +354,6 @@ server <- function(input, output, session) {
                     # psqlcmd
                     df_result <- dbGetQuery(db,psqlcmd)
                 } else {
-                    # tmp_corrType = corrType
-                    # corrType = paste(tmp_corrType, '_log_value',sep = "")
                   
                     corrNValueType = gsub("_log_value", "_n", corrType)
                     psqlcmd <- glue_sql( "SELECT * 
@@ -381,14 +395,7 @@ server <- function(input, output, session) {
                 }
                 # base_tox21_id_2 <<- df_result[1, "base_tox21_id"]
 
-                df_result <- df_result %>% 
-                  select(corr_chemicalname, corr_chemical_id, corr_tox21_id, corr_casrn, 
-                         wauc_log_value, ac50_log_value,
-                         pod_log_value,acb_log_value, 
-                         acc_log_value, tanimoto, 
-                         corr_purity_t0, corr_purity_t4) %>%
-                    ## save data 3 digits limit after decimals.
-                  mutate_if(is.numeric, round, digits = 3) 
+
                     ## rename column names
             }
             )
@@ -398,20 +405,26 @@ server <- function(input, output, session) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
             }
+        df_result <- df_result %>% 
+          select(corr_chemicalname, corr_chemical_id, corr_tox21_id, corr_casrn, 
+                 wauc_log_value, ac50_log_value,
+                 pod_log_value,acb_log_value, 
+                 acc_log_value, tanimoto, 
+                 corr_purity_t0, corr_purity_t4) %>%
+          ## save data 3 digits limit after decimals.
+          mutate_if(is.numeric, round, digits = 3) 
+        
         v$data <- df_result
         # rename colume names based on select columns
-
-        # updateRadioButtons(session,"btn",choices  = c("Choice 1","Choice s"),selected = character(0))
-        # z3 <<- df_result
-        
         z_contents1 <<- df_result %>%  select(corr_chemicalname, corr_tox21_id, corrType)
         corr_tox21_id <<- df_result[, "corr_tox21_id"]
         
         # z4 <<- df_result
-        colnames(df_result) = c("chemicalname", "chemical_id", "tox21_id", "casrn", 
-                                "wauc_correlation", "ac50_correlation", "pod_correlation",
-                                "acb_correlation", "acc_correlation", "tanimoto",
-                                "corr_purity_t0", "corr_purity_t4")
+        # rename
+        df_result <- rename(df_result, chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
+               casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
+               pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
+               tanimoto = tanimoto,corr_purity_t0 = corr_purity_t0,corr_purity_t4 = corr_purity_t4)
         
         return(df_result)
     }
@@ -564,7 +577,6 @@ server <- function(input, output, session) {
           # TODO  acc, acb   not working because the database is empty
           # base_chemical_id = input$underlying_chemical 
           # base_chemical_id = base_tox21_id
-          # corrType = input$corrTypeInput
           numberValue = input$numberValueInput
           # valueFlag = input$valueFlagInput
           underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
@@ -590,18 +602,18 @@ server <- function(input, output, session) {
                                  x = base_tox21_id, 
                                  .con = db)
           }
-          print (psqlcmd)
+          # print (psqlcmd)
           df_result <- dbGetQuery(db,psqlcmd)
           z_contents2 <<- df_result
           recording_list <<- df_result[,"assay"]
           df_result = t(df_result %>%  
                                   select(assay, underlyingType)) %>%  
-                                  row_to_names(row_number = 1)  
-                                  # %>% 
-          x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id", "pod_signed")))
+                                  row_to_names(row_number = 1)
+          # x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id",base_chemical_name, input$corrTypeInput)))
+          x <- matrix(c( base_chemical_name, base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("base_chemical_name","corr_tox21_id", input$corrTypeInput)))
           
           df_result <- cbind(x,  df_result)
-          z_contents2 <<- df_result
+          z_contents22 <<- df_result
           # rownames(df_result) = base_chemical_name
           
           ## rename column names
@@ -641,21 +653,19 @@ server <- function(input, output, session) {
                                 ORDER BY {`underlyingType`} 
                                 LIMIT {z}
                                 ;",
-                                  x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id), 
-                                  .con = db)
+                                x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id), 
+                                .con = db)
              
            }
-
-
            df_result <- dbGetQuery(db,psqlcmd)
-           # z_contents3 <<- df_result
+           z_contents4 <<- df_result
            
-           z_contents5 = df_result %>%
+           z_contents3 <<- df_result %>%
              pivot_wider(names_from = assay, values_from = underlyingType)  %>%
              rename(corr_tox21_id = tox21_id)  %>%
              select(c(corr_tox21_id, recording_list))
 
-           df_result = merge(x = z_contents1, y = z_contents5, by = "corr_tox21_id", sort = FALSE)
+           df_result = merge(x = z_contents1, y = z_contents3, by = "corr_tox21_id", sort = FALSE)
          }
        )
        # )
