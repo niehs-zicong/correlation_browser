@@ -285,7 +285,7 @@ server <- function(input, output, session) {
         sep <- ','
         # write.table(datasetInput(), file, sep = sep,
         #             row.names = FALSE)
-        write.table(datasetInput(), file, sep = sep,
+        write.table(z_contents4, file, sep = sep,
                     row.names = FALSE)
       }
     )
@@ -304,7 +304,6 @@ server <- function(input, output, session) {
     })
     # Add clipboard buttons
     output$clipCarsnBtn <- renderUI({
-      # if (is.null(v$data)) {
       if (is.null(input$topNRows)) 
         return()
       result = paste(head(v$data$casrn,input$topNRows), sep = " ", collapse = ' ')
@@ -462,11 +461,9 @@ server <- function(input, output, session) {
       # grey color
       purityList[['ND']] <- 1    
       
+      m1 <<- t(v$data %>%  select(corr_chemicalname, wauc_log_value, ac50_log_value,
+                                 pod_log_value, acb_log_value, acc_log_value, tanimoto)) 
       
-      # m1 <- t(v$data %>%  select(chemicalname, wauc_correlation, ac50_correlation,
-      #                          pod_correlation, acb_correlation, acc_correlation, tanimoto))
-      m1 <- t(v$data %>%  select(corr_chemicalname, wauc_log_value, ac50_log_value,
-                                 pod_log_value, acb_log_value, acc_log_value, tanimoto))  
       # rename rows name
       rownames(m1) <- c("chemicalname", "wauc_correlation", "ac50_correlation", 
                         "pod_correlation", "acb_correlation", "acc_correlation", "tanimoto")
@@ -658,14 +655,15 @@ server <- function(input, output, session) {
              
            }
            df_result <- dbGetQuery(db,psqlcmd)
-           z_contents4 <<- df_result
+           # z_contents4 <<- df_result
            
-           z_contents3 <<- df_result %>%
+           df_result = df_result %>%
              pivot_wider(names_from = assay, values_from = underlyingType)  %>%
              rename(corr_tox21_id = tox21_id)  %>%
              select(c(corr_tox21_id, recording_list))
 
-           df_result = merge(x = z_contents1, y = z_contents3, by = "corr_tox21_id", sort = FALSE)
+           df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
+           z_contents4 <<- df_result
          }
        )
        # )
