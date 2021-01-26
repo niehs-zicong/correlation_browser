@@ -607,8 +607,8 @@ server <- function(input, output, session) {
                                   select(assay, underlyingType)) %>%  
                                   row_to_names(row_number = 1)
           # x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id",base_chemical_name, input$corrTypeInput)))
-          x <- matrix(c( base_chemical_name, base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("base_chemical_name","corr_tox21_id", input$corrTypeInput)))
-          
+          # x <- matrix(c( base_chemical_name, base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("base_chemical_name","corr_tox21_id", input$corrTypeInput)))
+          x <- matrix(c( base_tox21_id, base_chemical_name, 1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id","corr_chemicalname", input$corrTypeInput)))
           df_result <- cbind(x,  df_result)
           z_contents22 <<- df_result
           # rownames(df_result) = base_chemical_name
@@ -655,14 +655,21 @@ server <- function(input, output, session) {
              
            }
            df_result <- dbGetQuery(db,psqlcmd)
-           # z_contents4 <<- df_result
+           z_contents4 <<- df_result
            
            df_result = df_result %>%
              pivot_wider(names_from = assay, values_from = underlyingType)  %>%
-             rename(corr_tox21_id = tox21_id)  %>%
-             select(c(corr_tox21_id, recording_list))
-
+             rename(corr_tox21_id = tox21_id )  
+            #%>%
+             #select(c(corr_tox21_id, recording_list))
+           z_contents2 <<- df_result
+           
            df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
+           z_contents5 <<- df_result
+           
+           df_result = rbind(z_contents22, df_result)
+           
+           
            z_contents4 <<- df_result
          }
        )
