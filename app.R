@@ -220,7 +220,7 @@ ui <- fluidPage(
                          br(), 
                          
                          
-                         DTOutput('contents2'),
+                         # DTOutput('contents2'),
                          br(),
                          
                          DTOutput('contents3'),
@@ -566,71 +566,56 @@ server <- function(input, output, session) {
      updateTabsetPanel(session, "inTabset",
                        selected = "panel3"
      ) 
-       
-     output$contents2 <- renderDT(
-          {
-      tryCatch(
-        {
-          # TODO  acc, acb   not working because the database is empty
-          # base_chemical_id = input$underlying_chemical 
-          # base_chemical_id = base_tox21_id
-          numberValue = input$numberValueInput
-          # valueFlag = input$valueFlagInput
-          underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
-                                  "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")   
-          # print(corrType) 
-          # print (numberValue)
-          if (input$valueFlagInput == TRUE ) {
-            psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`} 
+
+     output$contents3 <- renderDT({
+       tryCatch(
+         {
+           # TODO  acc, acb   not working because the database is empty
+           numberValue = input$numberValueInput
+           # valueFlag = input$valueFlagInput
+           underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
+                                   "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")   
+           # print(corrType) 
+           # print (numberValue)
+           if (input$valueFlagInput == TRUE ) {
+             psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`} 
                                   FROM mvw_cb_underlying_values 
                                   WHERE tox21_id = {x*}
                                   ORDER BY {`underlyingType`}
                                   LIMIT {numberValue};",
-                                 x = base_tox21_id, 
-                                 .con = db)
-          } else {
-
-            psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
+                                  x = base_tox21_id, 
+                                  .con = db)
+           } else {
+             
+             psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
                                   FROM mvw_cb_underlying_values 
                                   WHERE {`underlyingType`} != 'NA' 
                                   AND tox21_id = {x*}
                                   ORDER BY {`underlyingType`}
                                   LIMIT {numberValue};",
-                                 x = base_tox21_id, 
-                                 .con = db)
-          }
-          # print (psqlcmd)
-          df_result <- dbGetQuery(db,psqlcmd)
-          z_contents2 <<- df_result
-          recording_list <<- df_result[,"assay"]
-          df_result = t(df_result %>%  
-                                  select(assay, underlyingType)) %>%  
-                                  row_to_names(row_number = 1)
-          # x <- matrix(c( base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id",base_chemical_name, input$corrTypeInput)))
-          # x <- matrix(c( base_chemical_name, base_tox21_id,1 ), nrow = 1, dimnames = list(c(), c("base_chemical_name","corr_tox21_id", input$corrTypeInput)))
-          x <- matrix(c( base_tox21_id, base_chemical_name, 1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id","corr_chemicalname", input$corrTypeInput)))
-          df_result <- cbind(x,  df_result)
-          z_contents22 <<- df_result
-          # rownames(df_result) = base_chemical_name
-          
-          ## rename column names
-        }
-      )
-      # )
-      error = function(e) {
-        # return a safeError if a parsing error occurs
-        stop(safeError(e))
-      }
-      return(df_result)
-        }
-        )
-     output$contents3 <- renderDT({
-       tryCatch(
-         {
-           underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
-                                   "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")
-           # valueFlag = input$valueFlagInput
+                                  x = base_tox21_id, 
+                                  .con = db)
+           }
+           # print (psqlcmd)
+           df_result <- dbGetQuery(db,psqlcmd)
+           z_contents2 <<- df_result
+           recording_list <<- df_result[,"assay"]
+           x <- matrix(c( base_tox21_id, base_chemical_name, 1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id","corr_chemicalname", input$corrTypeInput)))
            
+           # df_result = t(df_result %>%
+           #                 select(assay, underlyingType)) %>%
+           #                 row_to_names(row_number = 1) %>%
+           #                 data.frame
+           df_result = df_result %>%  
+                         select(assay, underlyingType) %>%
+                         t()  %>%
+                         row_to_names(row_number = 1) %>% 
+                         data.frame
+           
+           z_contents22 <<- cbind(x,  df_result)
+
+           ## rename column names
+
            if (input$valueFlagInput == TRUE ) {
              psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
                                 FROM mvw_cb_underlying_values 
@@ -655,22 +640,25 @@ server <- function(input, output, session) {
              
            }
            df_result <- dbGetQuery(db,psqlcmd)
-           z_contents4 <<- df_result
+           z_contents3 <<- df_result
            
            df_result = df_result %>%
              pivot_wider(names_from = assay, values_from = underlyingType)  %>%
-             rename(corr_tox21_id = tox21_id )  
-            #%>%
-             #select(c(corr_tox21_id, recording_list))
-           z_contents2 <<- df_result
-           
-           df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
-           z_contents5 <<- df_result
-           
-           df_result = rbind(z_contents22, df_result)
-           
+             rename(corr_tox21_id = tox21_id)   
+           #%>%
+             
+             ## TODO  problem happends : Warning: Error in : Can't subset columns that don't exist
+             ## 
+           # select(c(corr_tox21_id, recording_list))
+
+           # df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
+           df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", all = TRUE)
            
            z_contents4 <<- df_result
+
+           df_result = rbind.fill(data.frame(z_contents22), data.frame(z_contents4))
+
+           z_contents5 <<- df_result
          }
        )
        # )
