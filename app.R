@@ -16,14 +16,9 @@ db <- dbConnect(odbc(),
                       Port   = dw$port,
                       Database = dw$database
 )
-# contoxcast <- dbConnect(RSQLite::SQLite(),
-#                         "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/toxcastData.db")
-# 
-# contox21 <- dbConnect(RSQLite::SQLite(),
-#                       "/Users/wangz35/Documents/NIEHS/Shiny/activity-correlation-data/output/one/tox21Data.db")
-# # 
 
-tbl <- dbReadTable(con = db, "chemical_ids")
+
+# tbl <- dbReadTable(con = db, "chemical_ids")
 # get postgres view named mvw_cb_dropdown.
 mvw_cb_dropdown <- dbReadTable(con = db, "mvw_cb_dropdown")
 mvw_cb_dropdown$choicesListTox21Id <- paste (mvw_cb_dropdown$tox21_id,
@@ -155,9 +150,6 @@ ui <- fluidPage(
                                          choices =  c('', 10, 25, 50, 100),
                                          selected = 50,
                                          width = "20%"),
-                          # radioButtons("valueFlagInput", label = h3("Include 'NA' value"),
-                          #              choices = list("YES" = TRUE, "NO" = FALSE), 
-                          #              selected = TRUE),
                           
                           actionButton("startButton2", label =  "Start", width = "20%",
                                        style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
@@ -182,20 +174,10 @@ ui <- fluidPage(
                          )
                      ),
                      column(6,
-                            # downloadButton("CSVButton", label =  "CSV", width = "20%",
-                            #              style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
-                            # downloadButton("ExcelButton", label =  "Excel", width = "20%",
-                            #              style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
                             downloadButton("CSVButton", label =  "CSV", width = "20%"),
-                            # tags$head(tags$style(".butt{background-color:#337ab7;} .butt{color: #fff;} .butt{border-color: #2e6da4;}")),
                             downloadButton("ExcelButton", label =  "Excel", width = "20%"),
-                            # tags$head(tags$style(".butt{background-color:#add8e6;} .butt{color: #337ab7;}")),
-                            # br(),
                             rclipboardSetup(),
-                            # br(),
                             uiOutput("clipBtn"),
-                            # tags$head(tags$style(".butt{background-color:#337ab7;} .butt{color: #fff;} .butt{border-color: #2e6da4;}")),
-                            # br(),
                             uiOutput("clipCarsnBtn"),
                      ),
 
@@ -213,17 +195,14 @@ ui <- fluidPage(
                          mainPanel(
                          br(),
                            
-                         checkboxInput("valueFlagInput", label = "Include 'NA' value", value = FALSE),
-                         br(), 
+                         # checkboxInput("valueFlagInput", label = "Include 'NA' value", value = FALSE),
+                         # br(), 
 
                          downloadButton("CSVButton2", label = "CSV", width = "60%"),
                          br(), 
-                         
-                         
-                         # DTOutput('contents2'),
                          br(),
                          
-                         DTOutput('contents3'),
+                         DTOutput('contents2'),
                          
                          ),                         
                 )
@@ -392,10 +371,7 @@ server <- function(input, output, session) {
                             )]
                     }
                 }
-                # base_tox21_id_2 <<- df_result[1, "base_tox21_id"]
 
-
-                    ## rename column names
             }
             )
 
@@ -414,17 +390,22 @@ server <- function(input, output, session) {
           mutate_if(is.numeric, round, digits = 3) 
         
         v$data <- df_result
-        # rename colume names based on select columns
+        #  colume names based on select columns
         z_contents1 <<- df_result %>%  select(corr_chemicalname, corr_tox21_id, corrType)
         corr_tox21_id <<- df_result[, "corr_tox21_id"]
         
         # z4 <<- df_result
         # rename
-        df_result <- rename(df_result, chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
-               casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
-               pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
-               tanimoto = tanimoto,corr_purity_t0 = corr_purity_t0,corr_purity_t4 = corr_purity_t4)
+        # df_result <- rename(df_result, chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
+        #        casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
+        #        pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
+        #        tanimoto = tanimoto,corr_purity_t0 = corr_purity_t0,corr_purity_t4 = corr_purity_t4)
         
+        df_result <- df_result %>%
+                        rename(chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
+                            casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
+                            pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
+                            tanimoto = tanimoto,corr_purity_t0 = corr_purity_t0,corr_purity_t4 = corr_purity_t4)     
         return(df_result)
     }
     )
@@ -461,13 +442,16 @@ server <- function(input, output, session) {
       # grey color
       purityList[['ND']] <- 1    
       
-      m1 <<- t(v$data %>%  select(corr_chemicalname, wauc_log_value, ac50_log_value,
-                                 pod_log_value, acb_log_value, acc_log_value, tanimoto)) 
-      
+      m1 <<- v$data %>%  
+              select(corr_chemicalname, wauc_log_value, ac50_log_value,
+              pod_log_value, acb_log_value, acc_log_value, tanimoto) %>%
+              t()
       # rename rows name
-      rownames(m1) <- c("chemicalname", "wauc_correlation", "ac50_correlation", 
+
+      rownames(m1) <- c("chemicalname", "wauc_correlation", "ac50_correlation",
                         "pod_correlation", "acb_correlation", "acc_correlation", "tanimoto")
       # m1 <<- m1
+      #       # m1 <<- m1
 
 
       p1 <- plot_ly(
@@ -567,98 +551,125 @@ server <- function(input, output, session) {
                        selected = "panel3"
      ) 
 
-     output$contents3 <- renderDT({
+     output$contents2 <- renderDT({
        tryCatch(
          {
            # TODO  acc, acb   not working because the database is empty
            numberValue = input$numberValueInput
-           # valueFlag = input$valueFlagInput
            underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
                                    "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")   
            # print(corrType) 
            # print (numberValue)
-           if (input$valueFlagInput == TRUE ) {
-             psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`} 
-                                  FROM mvw_cb_underlying_values 
-                                  WHERE tox21_id = {x*}
-                                  ORDER BY {`underlyingType`}
-                                  LIMIT {numberValue};",
-                                  x = base_tox21_id, 
-                                  .con = db)
-           } else {
-             
-             psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
-                                  FROM mvw_cb_underlying_values 
-                                  WHERE {`underlyingType`} != 'NA' 
-                                  AND tox21_id = {x*}
-                                  ORDER BY {`underlyingType`}
-                                  LIMIT {numberValue};",
-                                  x = base_tox21_id, 
-                                  .con = db)
-           }
-           # print (psqlcmd)
-           df_result <- dbGetQuery(db,psqlcmd)
-           z_contents2 <<- df_result
-           recording_list <<- df_result[,"assay"]
-           x <- matrix(c( base_tox21_id, base_chemical_name, 1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id","corr_chemicalname", input$corrTypeInput)))
+           # if (input$valueFlagInput == TRUE ) {
+           #   psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`} 
+           #                        FROM mvw_cb_underlying_values 
+           #                        WHERE tox21_id = {x*}
+           #                        ORDER BY {`underlyingType`} DESC
+           #                        LIMIT {numberValue};",
+           #                        x = base_tox21_id, 
+           #                        .con = db)
+           # } else {
+           #   
+           #   psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
+           #                        FROM mvw_cb_underlying_values 
+           #                        WHERE {`underlyingType`} IS NOT NULL
+           #                        AND tox21_id = {x*}
+           #                        ORDER BY {`underlyingType`} DESC
+           #                        LIMIT {numberValue};",
+           #                        x = base_tox21_id, 
+           #                        .con = db)
+           # }
            
-           # df_result = t(df_result %>%
-           #                 select(assay, underlyingType)) %>%
-           #                 row_to_names(row_number = 1) %>%
-           #                 data.frame
-           df_result = df_result %>%  
+
+             
+           psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
+                                FROM mvw_cb_underlying_values 
+                                WHERE {`underlyingType`} IS NOT NULL
+                                AND tox21_id = {x*}
+                                ORDER BY {`underlyingType`} DESC
+                                LIMIT {numberValue};",
+                                x = base_tox21_id, 
+                                .con = db)
+           
+           # print (psqlcmd)
+           df_result1 <- dbGetQuery(db,psqlcmd)
+           # z_contents2 <<- df_result
+           recording_list <<- df_result1[,"assay"]
+           x <- matrix(c( base_tox21_id, base_chemical_name, 1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id","corr_chemicalname", input$corrTypeInput)))
+           df_result1 = df_result1 %>%  
                          select(assay, underlyingType) %>%
                          t()  %>%
                          row_to_names(row_number = 1) %>% 
                          data.frame
            
-           z_contents22 <<- cbind(x,  df_result)
+           df_result1 <- cbind(x,  df_result1)
 
            ## rename column names
 
-           if (input$valueFlagInput == TRUE ) {
-             psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
-                                FROM mvw_cb_underlying_values 
-                                WHERE tox21_id in ({x*}) 
-                                AND assay in ({y*}) 
-                                ORDER BY {`underlyingType`} 
+           # if (input$valueFlagInput == TRUE ) {
+           #   psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
+           #                      FROM mvw_cb_underlying_values 
+           #                      WHERE tox21_id in ({x*}) 
+           #                      AND assay in ({y*}) 
+           #                      ORDER BY {`underlyingType`} DESC
+           #                      LIMIT {z}
+           #                      ;",
+           #                        x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
+           #                        .con = db)
+           # } else {
+           #   psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
+           #                      FROM mvw_cb_underlying_values 
+           #                      WHERE {`underlyingType`} IS NOT NULL  
+           #                      AND tox21_id in ({x*}) 
+           #                      AND assay in ({y*}) 
+           #                      ORDER BY {`underlyingType`} DESC
+           #                      LIMIT {z}
+           #                      ;",
+           #                        x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id), 
+           #                        .con = db)
+           #   
+           # }
+           
+           
+           
+             psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`}
+                                FROM mvw_cb_underlying_values
+                                WHERE tox21_id in ({x*})
+                                AND assay in ({y*})
+                                ORDER BY {`underlyingType`} DESC
                                 LIMIT {z}
                                 ;",
                                 x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
                                 .con = db)
-           } else {
-             psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
-                                FROM mvw_cb_underlying_values 
-                                WHERE {`underlyingType`} != 'NA'  
-                                AND tox21_id in ({x*}) 
-                                AND assay in ({y*}) 
-                                ORDER BY {`underlyingType`} 
-                                LIMIT {z}
-                                ;",
-                                x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id), 
-                                .con = db)
-             
-           }
-           df_result <- dbGetQuery(db,psqlcmd)
-           z_contents3 <<- df_result
+             # 
+             # psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`}
+             #                    FROM mvw_cb_underlying_values
+             #                    WHERE {`underlyingType`} IS NOT NULL
+             #                    AND tox21_id in ({x*})
+             #                    AND assay in ({y*})
+             #                    ORDER BY {`underlyingType`} DESC
+             #                    LIMIT {z}
+             #                    ;",
+             #                    x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
+             #                    .con = db)
+
+          
+           print (psqlcmd)
+           df_result2 <- dbGetQuery(db,psqlcmd)
+           # z_contents3 <<- df_result
            
-           df_result = df_result %>%
+           df_result2 = df_result2 %>%
              pivot_wider(names_from = assay, values_from = underlyingType)  %>%
              rename(corr_tox21_id = tox21_id)   
-           #%>%
-             
-             ## TODO  problem happends : Warning: Error in : Can't subset columns that don't exist
-             ## 
-           # select(c(corr_tox21_id, recording_list))
 
            # df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
-           df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", all = TRUE)
+           df_result2 = merge(x = z_contents1, y = df_result2, by = "corr_tox21_id", all = TRUE)
            
-           z_contents4 <<- df_result
+           # z_contents4 <<- df_result
 
-           df_result = rbind.fill(data.frame(z_contents22), data.frame(z_contents4))
+           df_result = rbind.fill(data.frame(df_result1), data.frame(df_result2))
 
-           z_contents5 <<- df_result
+           # z_contents5 <<- df_result
          }
        )
        # )
