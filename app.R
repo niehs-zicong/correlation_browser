@@ -191,7 +191,7 @@ ui <- fluidPage(
                    ),
                  ),
                  ),
-                tabPanel(title = "Underlying data value  biological fingerprints", value = "panel3", 
+                tabPanel(title = "Biological Fingerprints", value = "panel3", 
                          mainPanel(
                          br(),
                            
@@ -558,27 +558,6 @@ server <- function(input, output, session) {
            numberValue = input$numberValueInput
            underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
                                    "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")   
-           # print(corrType) 
-           # print (numberValue)
-           # if (input$valueFlagInput == TRUE ) {
-           #   psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`} 
-           #                        FROM mvw_cb_underlying_values 
-           #                        WHERE tox21_id = {x*}
-           #                        ORDER BY {`underlyingType`} DESC
-           #                        LIMIT {numberValue};",
-           #                        x = base_tox21_id, 
-           #                        .con = db)
-           # } else {
-           #   
-           #   psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
-           #                        FROM mvw_cb_underlying_values 
-           #                        WHERE {`underlyingType`} IS NOT NULL
-           #                        AND tox21_id = {x*}
-           #                        ORDER BY {`underlyingType`} DESC
-           #                        LIMIT {numberValue};",
-           #                        x = base_tox21_id, 
-           #                        .con = db)
-           # }
            
 
              
@@ -604,57 +583,18 @@ server <- function(input, output, session) {
            
            df_result1 <- cbind(x,  df_result1)
 
-           ## rename column names
-
-           # if (input$valueFlagInput == TRUE ) {
-           #   psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
-           #                      FROM mvw_cb_underlying_values 
-           #                      WHERE tox21_id in ({x*}) 
-           #                      AND assay in ({y*}) 
-           #                      ORDER BY {`underlyingType`} DESC
-           #                      LIMIT {z}
-           #                      ;",
-           #                        x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
-           #                        .con = db)
-           # } else {
-           #   psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`} 
-           #                      FROM mvw_cb_underlying_values 
-           #                      WHERE {`underlyingType`} IS NOT NULL  
-           #                      AND tox21_id in ({x*}) 
-           #                      AND assay in ({y*}) 
-           #                      ORDER BY {`underlyingType`} DESC
-           #                      LIMIT {z}
-           #                      ;",
-           #                        x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id), 
-           #                        .con = db)
-           #   
-           # }
-           
-           
-           
-             psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`}
-                                FROM mvw_cb_underlying_values
-                                WHERE tox21_id in ({x*})
-                                AND assay in ({y*})
-                                ORDER BY {`underlyingType`} DESC
-                                LIMIT {z}
-                                ;",
-                                x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
-                                .con = db)
-             # 
-             # psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`}
-             #                    FROM mvw_cb_underlying_values
-             #                    WHERE {`underlyingType`} IS NOT NULL
-             #                    AND tox21_id in ({x*})
-             #                    AND assay in ({y*})
-             #                    ORDER BY {`underlyingType`} DESC
-             #                    LIMIT {z}
-             #                    ;",
-             #                    x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
-             #                    .con = db)
+           psqlcmd <- glue_sql( "SELECT  tox21_id, assay, {`underlyingType`}
+                              FROM mvw_cb_underlying_values
+                              WHERE tox21_id in ({x*})
+                              AND assay in ({y*})
+                              ORDER BY {`underlyingType`} DESC
+                              LIMIT {z}
+                              ;",
+                              x = corr_tox21_id, y = recording_list, z = length(recording_list) * length(corr_tox21_id),
+                              .con = db)
 
           
-           print (psqlcmd)
+           # print (psqlcmd)
            df_result2 <- dbGetQuery(db,psqlcmd)
            # z_contents3 <<- df_result
            
@@ -664,8 +604,10 @@ server <- function(input, output, session) {
 
            # df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
            df_result2 = merge(x = z_contents1, y = df_result2, by = "corr_tox21_id", all = TRUE)
-           
-           # z_contents4 <<- df_result
+           # test1 <<- df_result2
+           # print(underlyingType)
+           df_result2 = df_result2[order(-df_result2[,input$corrTypeInput]),]
+           # test2 <<- df_result2
 
            df_result = rbind.fill(data.frame(df_result1), data.frame(df_result2))
 
