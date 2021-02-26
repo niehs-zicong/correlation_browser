@@ -203,6 +203,8 @@ ui <- fluidPage(
                          br(),
                          
                          DTOutput('contents2'),
+                         br(),
+                         plotlyOutput('plot2',width = "250%", height = "550px")
                          
                          ),                         
                 )
@@ -391,16 +393,12 @@ server <- function(input, output, session) {
         
         v$data <- df_result
         #  colume names based on select columns
-        z_contents1 <<- df_result %>%  select(corr_chemicalname, corr_tox21_id, corrType)
+        # z_contents1 <<- df_result %>%  select(corr_chemicalname, corr_tox21_id, corrType)
+        z_contents1 <<- df_result %>%  select(corr_chemicalname, corr_tox21_id, all_of(corrType))
+        
         corr_tox21_id <<- df_result[, "corr_tox21_id"]
         
         # z4 <<- df_result
-        # rename
-        # df_result <- rename(df_result, chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
-        #        casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
-        #        pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
-        #        tanimoto = tanimoto,corr_purity_t0 = corr_purity_t0,corr_purity_t4 = corr_purity_t4)
-        
         df_result <- df_result %>%
                         rename(chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
                             casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
@@ -576,7 +574,8 @@ server <- function(input, output, session) {
            recording_list <<- df_result1[,"assay"]
            x <- matrix(c( base_tox21_id, base_chemical_name, 1 ), nrow = 1, dimnames = list(c(), c("corr_tox21_id","corr_chemicalname", input$corrTypeInput)))
            df_result1 = df_result1 %>%  
-                         select(assay, underlyingType) %>%
+                         # select(assay, underlyingType) %>%
+                         select(assay, all_of(underlyingType)) %>%
                          t()  %>%
                          row_to_names(row_number = 1) %>% 
                          data.frame
@@ -611,7 +610,7 @@ server <- function(input, output, session) {
 
            df_result = rbind.fill(data.frame(df_result1), data.frame(df_result2))
 
-           # z_contents5 <<- df_result
+           z5 <<- df_result
          }
        )
        # )
@@ -622,6 +621,27 @@ server <- function(input, output, session) {
        return(df_result)
      }
      )
+     
+     output$plot2 <- renderPlotly({
+       #
+       ## delete first 3 columns of z5
+       # y1 <- apply(z5[1:3],1,paste, collapse = "-")
+       # m1 <- z5 %>% 
+       #       z5[,-(2:3)] %>% 
+       # rownames(z5) <- z5[,"corr_tox21_id"]
+       plot2Data = z5[,-(1:3)]
+       rownames(plot2Data) <- z5[,"corr_tox21_id"]
+       # rownames(zz) <- z5[,"corr_chemicalname"]
+       # Concacate columns make Y axis too long. 
+       # use corr_chemicalname, some value is not unique. 
+       # non-unique values when setting 'row.names': ‘Bisphenol B’, ‘Zearalanol’ 
+       
+       plot_ly(
+         x = colnames(plot2Data),
+         y = rownames(plot2Data),  
+         z = as.matrix(plot2Data), type = "heatmap")
+     })
+     
         } 
         )
     observeEvent(input$exportOptionButton, {
