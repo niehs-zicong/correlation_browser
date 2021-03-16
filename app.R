@@ -145,13 +145,13 @@ ui <- fluidPage(
                                              selected = c('A', 'Ac', 'B' , 'Bc', 'C', 'Cc', 'D')
                           ),
 
-                          selectizeInput("numberValueInput",
-                                         label = "Number of Assay",
-                                         choices =  c('', 10, 25, 50, 100),
-                                         selected = 50,
-                                         width = "20%"),
-                          
-                          actionButton("startButton2", label =  "Start", width = "20%",
+                          # selectizeInput("numberValueInput",
+                          #                label = "Number of Assay",
+                          #                choices =  c('', 10, 25, 50, 100),
+                          #                selected = 50,
+                          #                width = "20%"),
+                          # 
+                          actionButton("startButton2", label =  "Biological Fingerprints", width = "60%",
                                        style="color: #fff; background-color: #337ab7; border-color: #2e6da4"),
                           
                           
@@ -204,7 +204,9 @@ ui <- fluidPage(
                          
                          DTOutput('contents2'),
                          br(),
-                         plotlyOutput('plot2',width = "250%", height = "550px")
+                         # plotlyOutput('plot2')
+                         plotlyOutput('plot2',width = "250%", height = "2000px")
+                         
                          
                          ),                         
                 )
@@ -448,10 +450,9 @@ server <- function(input, output, session) {
 
       rownames(m1) <- c("chemicalname", "wauc_correlation", "ac50_correlation",
                         "pod_correlation", "acb_correlation", "acc_correlation", "tanimoto")
-      # m1 <<- m1
-      #       # m1 <<- m1
 
 
+      z3 <<- t(m1["tanimoto",])
       p1 <- plot_ly(
         x = m1["chemicalname",],
         y = c("tanimoto"),
@@ -506,6 +507,9 @@ server <- function(input, output, session) {
                                ))
       
       colorScale$col <- as.character(colorScale$col)
+      z2 <<- m2[c(
+        "corr_purity_t0",
+        "corr_purity_t4"),]
       p3 <- plot_ly(
         x = m2["chemicalname",],
         y = c(
@@ -553,21 +557,28 @@ server <- function(input, output, session) {
        tryCatch(
          {
            # TODO  acc, acb   not working because the database is empty
-           numberValue = input$numberValueInput
+           # numberValue = input$numberValueInput
            underlyingType = switch(input$corrTypeInput, "ac50_log_value" = "cc2_active_signed", "pod_log_value" = "pod_signed", "wauc_log_value" = "wauc_original_log", 
                                    "acb_log_value" = "acb_log_nof","acc_log_value" = "acc_log")   
            
 
-             
+           #   
+           # psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
+           #                      FROM mvw_cb_underlying_values 
+           #                      WHERE {`underlyingType`} IS NOT NULL
+           #                      AND tox21_id = {x*}
+           #                      ORDER BY {`underlyingType`} DESC
+           #                      LIMIT {numberValue};",
+           #                      x = base_tox21_id, 
+           #                      .con = db)
            psqlcmd <- glue_sql( "SELECT tox21_id, assay, {`underlyingType`}
                                 FROM mvw_cb_underlying_values 
                                 WHERE {`underlyingType`} IS NOT NULL
                                 AND tox21_id = {x*}
                                 ORDER BY {`underlyingType`} DESC
-                                LIMIT {numberValue};",
+                                ;",
                                 x = base_tox21_id, 
-                                .con = db)
-           
+                                .con = db)          
            # print (psqlcmd)
            df_result1 <- dbGetQuery(db,psqlcmd)
            # z_contents2 <<- df_result
@@ -625,21 +636,18 @@ server <- function(input, output, session) {
      output$plot2 <- renderPlotly({
        #
        ## delete first 3 columns of z5
-       # y1 <- apply(z5[1:3],1,paste, collapse = "-")
-       # m1 <- z5 %>% 
-       #       z5[,-(2:3)] %>% 
-       # rownames(z5) <- z5[,"corr_tox21_id"]
        plot2Data = z5[,-(1:3)]
-       rownames(plot2Data) <- z5[,"corr_tox21_id"]
-       # rownames(zz) <- z5[,"corr_chemicalname"]
+       # rownames(plot2Data) <- z5[,"corr_tox21_id"]
+       rownames(plot2Data) <- z5[,"corr_chemicalname"]
        # Concacate columns make Y axis too long. 
        # use corr_chemicalname, some value is not unique. 
        # non-unique values when setting 'row.names': ‘Bisphenol B’, ‘Zearalanol’ 
-       
+       z1 <<- plot2Data
        plot_ly(
          x = colnames(plot2Data),
-         y = rownames(plot2Data),  
-         z = as.matrix(plot2Data), type = "heatmap")
+         y = rownames(plot2Data),
+         z = as.matrix(plot2Data), type = "heatmap")  %>% 
+         layout(yaxis = list(autorange = "reversed"))
      })
      
         } 
