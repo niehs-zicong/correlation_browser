@@ -638,7 +638,9 @@ server <- function(input, output, session) {
        ## delete first 3 columns of z5
        plot2Data = z5[,-(1:3)]
        # rownames(plot2Data) <- z5[,"corr_tox21_id"]
-       rownames(plot2Data) <- z5[,"corr_chemicalname"]
+       # rownames(plot2Data) <- z5[,"corr_chemicalname"]
+       rownames(plot2Data) <-  make.names(z5[,"corr_chemicalname"], unique=TRUE)
+
        # Concacate columns make Y axis too long. 
        # use corr_chemicalname, some value is not unique. 
        # non-unique values when setting 'row.names': ‘Bisphenol B’, ‘Zearalanol’ 
