@@ -584,11 +584,13 @@ server <- function(input, output, session) {
           
            # print (psqlcmd)
            df_result2 <- dbGetQuery(db,psqlcmd)
-
+           # z1 <<- df_result2
+           
            df_result2 = df_result2 %>%
              pivot_wider(names_from = assay, values_from = underlyingType)  %>%
              rename(corr_tox21_id = tox21_id)   
-
+           # z2 <<- df_result2 
+           
            # df_result = merge(x = z_contents1, y = df_result, by = "corr_tox21_id", sort = FALSE)
            df_result2 = merge(x = z_contents1, y = df_result2, by = "corr_tox21_id", all = TRUE)  
            # %>%
