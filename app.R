@@ -17,6 +17,7 @@ db <- dbConnect(odbc(),
                       Database = dw$database
 )
 
+print (db)
 
 # tbl <- dbReadTable(con = db, "chemical_ids")
 # get postgres view named mvw_cb_dropdown.
@@ -315,13 +316,13 @@ server <- function(input, output, session) {
                 ## switch case option, expecially for tanimoto case, tanimoto does not require N value.
                 ## https://www.tutorialgateway.org/r-switch-statement/
                 ## https://www.guru99.com/r-if-else-elif-statement.html
-              ## originall used , now we use mvw_tox21_log_pearson
+              ## originall used , now we use mvw_tox21_log_values
               withProgress(message = "Querying data",value = 0.5, 
                            
                 if (corrType == "tanimoto" ) {
 
                     psqlcmd <- glue_sql( "SELECT * 
-                                         FROM mvw_tox21_log_pearson
+                                         FROM mvw_tox21_log_values
                                          WHERE (base_chemical_id = {base_id} OR corr_chemical_id = {base_id}) 
                                          AND  {`corrType`} IS NOT NULL
                                          ORDER BY {`corrType`} DESC, base_chemical_id ASC, corr_chemical_id ASC
@@ -333,7 +334,7 @@ server <- function(input, output, session) {
                   
                     corrNValueType = gsub("_log_value", "_n", corrType)
                     psqlcmd <- glue_sql( "SELECT * 
-                                         FROM mvw_tox21_log_pearson
+                                         FROM mvw_tox21_log_values
                                          WHERE (base_chemical_id = {base_id} OR corr_chemical_id = {base_id}) 
                                          and {`corrNValueType`} >= {nValue}
                                          AND  {`corrType`} IS NOT NULL
@@ -357,15 +358,15 @@ server <- function(input, output, session) {
                                   "base_tox21_id", "corr_tox21_id",
                                   "base_chemicalname", "corr_chemicalname",
                                   "base_casrn", "corr_casrn",
-                                  "base_purity_t0","corr_purity_t0",
-                                  "base_purity_t4","corr_purity_t4"
+                                  "base_purity_t0","comp_purity_t0",
+                                  "base_purity_t4","comp_purity_t4"
                         )] <-
                             df_result[i, c("corr_chemical_id", "base_chemical_id",
                                       "corr_tox21_id", "base_tox21_id",
                                       "corr_chemicalname", "base_chemicalname",
                                       "corr_casrn", "base_casrn",
-                                      "corr_purity_t0","base_purity_t0",
-                                      "corr_purity_t4","base_purity_t4"
+                                      "comp_purity_t0","base_purity_t0",
+                                      "comp_purity_t4","base_purity_t4"
                             )]
                     }
                 }
@@ -383,7 +384,7 @@ server <- function(input, output, session) {
                  wauc_log_value, ac50_log_value,
                  pod_log_value,acb_log_value, 
                  acc_log_value, tanimoto, 
-                 corr_purity_t0, corr_purity_t4) %>%
+                 comp_purity_t0, comp_purity_t4) %>%
           ## save data 3 digits limit after decimals.
           mutate_if(is.numeric, round, digits = 3) 
         
@@ -397,7 +398,7 @@ server <- function(input, output, session) {
                         rename(chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
                             casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
                             pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
-                            tanimoto = tanimoto,corr_purity_t0 = corr_purity_t0,corr_purity_t4 = corr_purity_t4) 
+                            tanimoto = tanimoto,comp_purity_t0 = comp_purity_t0,comp_purity_t4 = comp_purity_t4) 
 
         return(df_result)
     }
@@ -479,9 +480,9 @@ server <- function(input, output, session) {
         )
       )
       m2 <- t(v$data %>%  select(corr_chemicalname, 
-                                corr_purity_t0, corr_purity_t4))  
+                                comp_purity_t0, comp_purity_t4))  
       # rename signle row in Matrix
-      rownames(m2) <- c("chemicalname", "corr_purity_t0", "corr_purity_t4")    
+      rownames(m2) <- c("chemicalname", "comp_purity_t0", "comp_purity_t4")    
       purityCheck = input$purityCheckInput
       for (val in purityCheck) {
         m2[m2 == val] <- purityList[[val]]
@@ -504,8 +505,8 @@ server <- function(input, output, session) {
           "purity_t0",
           "purity_t4"),
         z =  m2[c(
-          "corr_purity_t0",
-          "corr_purity_t4"),],
+          "comp_purity_t0",
+          "comp_purity_t4"),],
         xgap = 1, 
         ygap = 1, 
         type = "heatmap",
