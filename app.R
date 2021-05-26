@@ -111,7 +111,7 @@ ui <- fluidPage(
                                     "right"),
                           selectizeInput("corrTypeInput",
                                          label = "correlation element",
-                                         choices =  c('', 'pod' = 'pod_log_value', 'wauc' = 'wauc_log_value', 'ac50' = 'ac50_log_value',
+                                         choices =  c('', 'pod' = 'pod_log_value', 'pod2' = 'pod_log_value2', 'wauc' = 'wauc_log_value', 'wauc2' = 'wauc_log_value2', 'ac50' = 'ac50_log_value',
                                                       'acb' = 'acb_log_value', 'acc' = 'acc_log_value', 'tanimoto'),
                               
                                          selected = NULL,
@@ -351,6 +351,8 @@ server <- function(input, output, session) {
                 ### This part is for swap element if base_id == corr_chemical_id.
                 ##  then swap between corr and base.
                 ## as long as we have new data input, we should consider swap columns.
+              # z1 <<- df_result
+              
                 for(i in 1:dim(df_result)[1]) {
                     if (df_result[i, 'corr_chemical_id'] == base_id)
                     {
@@ -379,10 +381,11 @@ server <- function(input, output, session) {
                 # return a safeError if a parsing error occurs
                 stop(safeError(e))
             }
+        # z2 <<- df_result
         df_result <- df_result %>% 
           select(corr_chemicalname, corr_chemical_id, corr_tox21_id, corr_casrn, 
-                 wauc_log_value, ac50_log_value,
-                 pod_log_value,acb_log_value, 
+                 wauc_log_value, wauc_log_value2, ac50_log_value,
+                 pod_log_value,pod_log_value2, acb_log_value, 
                  acc_log_value, tanimoto, 
                  comp_purity_t0, comp_purity_t4) %>%
           ## save data 3 digits limit after decimals.
@@ -396,8 +399,8 @@ server <- function(input, output, session) {
         
         df_result <- df_result %>%
                         rename(chemicalname = corr_chemicalname, chemical_id = corr_chemical_id,tox21_id = corr_tox21_id,
-                            casrn = corr_casrn,wauc_correlation = wauc_log_value,ac50_correlation = ac50_log_value,
-                            pod_correlation = pod_log_value,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
+                            casrn = corr_casrn,wauc_correlation = wauc_log_value,wauc2_correlation = wauc_log_value2,ac50_correlation = ac50_log_value,
+                            pod_correlation = pod_log_value,pod2_correlation = pod_log_value2,acb_correlation = acb_log_value,acc_correlation = acc_log_value,
                             tanimoto = tanimoto,comp_purity_t0 = comp_purity_t0,comp_purity_t4 = comp_purity_t4) 
 
         return(df_result)
@@ -435,15 +438,15 @@ server <- function(input, output, session) {
       purityList[['ND']] <- 1    
       
       m1 <<- v$data %>%  
-              select(corr_chemicalname, wauc_log_value, ac50_log_value,
-              pod_log_value, acb_log_value, acc_log_value, tanimoto) %>%
+              select(corr_chemicalname, wauc_log_value,wauc_log_value2,  ac50_log_value,
+              pod_log_value,pod_log_value2,  acb_log_value, acc_log_value, tanimoto) %>%
               t()
       # rename rows name
 
-      rownames(m1) <- c("chemicalname", "wauc_correlation", "ac50_correlation",
-                        "pod_correlation", "acb_correlation", "acc_correlation", "tanimoto")
+      rownames(m1) <- c("chemicalname", "wauc_correlation", "wauc2_correlation", "ac50_correlation",
+                        "pod_correlation", "pod2_correlation","acb_correlation", "acc_correlation", "tanimoto")
 
-
+      # z3<<- m1
       p1 <- plot_ly(
         x = m1["chemicalname",],
         y = c("tanimoto"),
@@ -462,10 +465,11 @@ server <- function(input, output, session) {
       )
       p2 <- plot_ly(
         x = m1["chemicalname",],
-        y = c("wauc", "ac50", "pod",
+        y = c("wauc","wauc2", "ac50", "pod", "pod2",
               "acb", "acc"),
 
-        z =  m1[c("wauc_correlation", "ac50_correlation", "pod_correlation",
+        z =  m1[c("wauc_correlation", "wauc2_correlation", "ac50_correlation", 
+                  "pod_correlation","pod2_correlation",
                  "acb_correlation", "acc_correlation"),],
         xgap = 1, 
         ygap = 1, 
