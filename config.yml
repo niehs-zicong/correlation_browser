@@ -1,7 +1,7 @@
 default:
   dbconnection:
     driver: 'PostgreSQL Driver'
-    server: '10.98.105.191'
+    server: 'odsdb'
     uid: 'ntp_enricher'
     pwd: 'ntp_enricher'
     port: 5435
@@ -10,7 +10,8 @@ default:
 rsconnect-ntp-dev:
   dbconnection:
     driver: 'PostgreSQL'
-    server: '10.98.105.191'
+    server: 'odsdb'
+    # server: '10.98.105.191'
     uid: 'ntp_enricher'
     pwd: 'ntp_enricher'
     port: 5435

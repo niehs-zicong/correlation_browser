@@ -7,6 +7,7 @@ source("library.R")
 onStop(function() {
     dbDisconnect(db)
 })
+
 dw <- config::get('dbconnection')
 db <- dbConnect(odbc(),
                       Driver = dw$driver,
