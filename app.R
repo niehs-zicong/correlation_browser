@@ -18,8 +18,6 @@ db <- dbConnect(odbc(),
                       Database = dw$database
 )
 
-print (db)
-
 # tbl <- dbReadTable(con = db, "chemical_ids")
 # get postgres view named mvw_cb_dropdown.
 mvw_cb_dropdown <- dbReadTable(con = db, "mvw_cb_dropdown")
@@ -94,9 +92,9 @@ ui <- fluidPage(
                 
                  img(src = "image1.png", height = 500, width = 500),
                  br(),
-                 HTML("The browser is open source and code is available at:
-                        <a>https://gitlab.niehs.nih.gov/bsb/correlation_browser <a/>")
-                 ),
+                 includeHTML("gitlab.html"),
+                 includeHTML("footer.html"),
+                ),
 
                 
         tabPanel( title = "Main Page", value = "panel2", 
@@ -269,31 +267,31 @@ server <- function(input, output, session) {
       }
     )
     # Add clipboard buttons
-    output$clipBtn <- renderUI({
-      # if (is.null(v$data))
-      #   return()
-      result = paste((sapply(datasetInput(), as.character)), sep = " ", collapse = ' ')
-      rclipButton("clipBtn", 
-                  "copy table result", 
-                  clipText =  result,
-                  # clipText =  datasetInput(),
-                  width = "20%",
-                  icon("clipboard"))
-
-    })
-    # Add clipboard buttons
-    output$clipCasrnBtn <- renderUI({
-      # if (is.null(input$topNRows)) 
-      #   return()
-      result = paste(datasetInput()$corr_casrn, sep = " ", collapse = ' ')
-      rclipButton("clipCasrnBtn",
-                  "copy casrn",
-                  # clipText =  "Bisphenol",
-                  clipText = result,
-                  width = "20%",
-                  icon("clipboard"))
-    })
-    
+    # output$clipBtn <- renderUI({
+    #   # if (is.null(v$data))
+    #   #   return()
+    #   result = paste((sapply(datasetInput(), as.character)), sep = " ", collapse = ' ')
+    #   rclipButton("clipBtn", 
+    #               "copy table result", 
+    #               clipText =  result,
+    #               # clipText =  datasetInput(),
+    #               width = "20%",
+    #               icon("clipboard"))
+    # 
+    # })
+    # # Add clipboard buttons
+    # output$clipCasrnBtn <- renderUI({
+    #   # if (is.null(input$topNRows)) 
+    #   #   return()
+    #   result = paste(datasetInput()$corr_casrn, sep = " ", collapse = ' ')
+    #   rclipButton("clipCasrnBtn",
+    #               "copy casrn",
+    #               # clipText =  "Bisphenol",
+    #               clipText = result,
+    #               width = "20%",
+    #               icon("clipboard"))
+    # })
+    # 
     observeEvent(input$startButton, {
     nValue = input$nValueInput
     # this 2 lines: split the tox21Idinput String by ||, then get the last

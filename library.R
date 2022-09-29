@@ -22,3 +22,5 @@ library(plyr)
 library(dplyr)
 library(tidyverse)
 library(gtools)
+library(httpuv)
+
