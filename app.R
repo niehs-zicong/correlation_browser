@@ -4,19 +4,26 @@ source("library.R")
 # Define UI for data upload app ----
 ## use dbconecnt
 
-onStop(function() {
-    dbDisconnect(db)
-})
+
 
 dw <- config::get('dbconnection')
-db <- dbConnect(odbc(),
-                      Driver = dw$driver,
-                      Server = dw$server,
-                      UID    = dw$uid,
-                      PWD    = dw$pwd,
-                      Port   = dw$port,
-                      Database = dw$database
-)
+# db <- dbConnect(odbc(),
+#                 Driver = dw$driver,
+#                 Server = dw$server,
+#                 UID    = dw$uid,
+#                 PWD    = dw$pwd,
+#                 Port   = dw$port,
+#                 Database = dw$database
+# )
+
+# Connect to a specific postgres database i.e. Heroku
+db <- dbConnect(RPostgres::Postgres(),
+                 dbname = dw$database, 
+                 host = dw$server, 
+                 port = dw$port, 
+                 user = dw$uid,
+                 password = dw$pwd)
+
 
 # tbl <- dbReadTable(con = db, "chemical_ids")
 # get postgres view named mvw_cb_dropdown.
@@ -31,6 +38,10 @@ mvw_cb_dropdown$choicesListTox21Id <- paste (mvw_cb_dropdown$tox21_id,
                                              sep = " || ")
 #initialize it with empty vectors:
 # v$data <- data.frame()
+
+onStop(function() {
+  dbDisconnect(db)
+})
 
 
 ui <- fluidPage(

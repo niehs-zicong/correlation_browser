@@ -1,6 +1,7 @@
 library(shiny)
 library(readxl)
 library(DT)
+library(RPostgres)
 library(sparklyr)
 library(odbc)
 library(DBI)

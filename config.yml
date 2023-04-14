@@ -7,11 +7,12 @@ default:
     port: 5435
     database: 'enricher_correlation_proc_may'  
 
+
+# deploy server info
 rsconnect-ntp-dev:
   dbconnection:
     driver: 'PostgreSQL'
     server: 'odsdb'
-    # server: '10.98.105.191'
     uid: 'ntp_enricher'
     pwd: 'ntp_enricher'
     port: 5435

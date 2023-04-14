@@ -1,0 +1,13 @@
+name: correlation_browser
+title: correlation_browser
+username: wangz35
+account: wangz35
+server: rstudio.niehs.nih.gov
+hostUrl: https://rstudio.niehs.nih.gov/__api__
+appId: 31
+bundleId: 104
+url: https://rstudio.niehs.nih.gov:443/content/1984860e-8d84-457a-ad9c-76f443f44ba0/
+when: 1681487681.22371
+lastSyncTime: 1681487681.22372
+asMultiple: FALSE
+asStatic: FALSE
